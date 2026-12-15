@@ -109,7 +109,7 @@ with sync_playwright() as pw:
         assert "Predict miss" in page.inner_text("#rows .selected")
         rates = page.inner_text("#missRates")
         assert rates.startswith("Initial miss chance ")
-        assert rates.endswith("After rerolls " + page.locator("#stats .big").nth(1).inner_text())
+        assert rates.endswith("After reroll(s) " + page.locator("#stats .big").nth(1).inner_text())
         assert float(rates.split()[3].rstrip("%")) > float(rates.split()[-1].rstrip("%"))
         page.select_option("#prediction", "hit")
         page.fill("#rr", "0")
