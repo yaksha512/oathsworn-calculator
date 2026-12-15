@@ -6,7 +6,10 @@ const html = require("node:fs").readFileSync(
 );
 const source = html.split("<script>")[1].split("function syncAbility")[0];
 const engine = () =>
-  new Function(source + ";return {sim,configs,inject(fn){random=fn}}")();
+  new Function(
+    source +
+      ";return {sim,configs,directCombat,rankPools,inject(fn){random=fn}}",
+  )();
 const options = {
   mode: "combat",
   def: 1,
@@ -134,4 +137,59 @@ test("check counts difficulty multiples and ignores blanks from criticals", () =
   const pool = { pool: [2, 0, 0, 0], t: 0 };
   const result = exact(pool, { mode: "check", def: 2 }, [0, 5, 5, 0]);
   assert.deepEqual([result.hit, result.avg, result.miss], [1, 2, 0]);
+});
+test("Defense 2 and 6 HP favors three whites plus yellow over four", () => {
+  const { directCombat, rankPools } = engine();
+  const o = { ...options, def: 2, hp: 6, goal: "avg" };
+  const rows = Array.from({ length: 11 }, (_, w) =>
+    directCombat({ pool: [w, 1, 0, 0], t: 0 }, o),
+  );
+  near(rows[3].avg, 1.83567, 0.00001);
+  near(rows[4].avg, 1.80364, 0.00001);
+  near(rows[3].hit, 16 / 27, 1e-12);
+  for (const r of rows)
+    near(
+      r.hist.reduce((a, b) => a + b),
+      1,
+      1e-12,
+    );
+  rankPools(rows, o);
+  assert.equal(rows[0].pool[0], 3);
+  rankPools(rows, { ...o, goal: "hit" });
+  assert.equal(rows[0].pool[0], 2);
+});
+test("3% window is inclusive, global and combat-only", () => {
+  const { rankPools } = engine();
+  const rows = [
+    { avg: 1, hit: 0.5 },
+    { avg: 0.97, hit: 0.6 },
+    { avg: 0.969, hit: 0.9 },
+  ];
+  const o = { ...options, goal: "avg" };
+  assert.equal(rankPools(rows, o).avg, 1);
+  assert.equal(rows[0].avg, 0.97);
+  rankPools(rows, { ...o, mode: "check" });
+  assert.equal(rows[0].hit, 0.9);
+});
+test("break stops redraws, caps usable damage and preserves Quill rolls", () => {
+  const o = { ability: "qt", def: 2, hp: 1, rr: 2, goal: "avg" };
+  const r = exact(white, o, [5, 5, 2]);
+  assert.deepEqual(
+    [r.guess, r.effective, r.avg, r.net, r.kill, r.hist],
+    [3, 2, 1, 0, 1, [0, 1]],
+  );
+  const ps = exact({ ...white, pred: "hit" }, { ...o, ability: "ps" }, [0]);
+  assert.equal(ps.avg, 1);
+  assert.equal(ps.net, 0);
+});
+test("one HP makes average loss equal to damage probability", () => {
+  const e = engine();
+  const o = { ...options, hp: 1, goal: "avg" };
+  for (const r of [
+    e.directCombat(white, o),
+    e.sim(white, { ...o, rr: 1 }, 10000),
+  ]) {
+    near(r.avg, r.hit, 1e-12);
+    near(r.avg, r.kill, 1e-12);
+  }
 });

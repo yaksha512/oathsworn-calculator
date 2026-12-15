@@ -413,7 +413,8 @@
     </section>
     <section id="results" hidden>
       <div class="panel">
-        <h2>Recommended pool</h2>
+        <h2 id="poolTitle">Recommended pool</h2>
+        <p id="reason" hidden></p>
         <div id="best"></div>
         <div id="comparison"></div>
         <div class="grid" id="stats" style="margin-top: 18px"></div>
@@ -425,8 +426,8 @@
       <div class="panel">
         <h2>Ranked configurations</h2>
         <p>
-          Click a row for its detailed distribution. Results are Monte Carlo
-          estimates; near ties are not definitive.
+          Click a row for its detailed distribution. Simulated results can vary
+          in close rankings.
         </p>
         <div class="scroll">
           <table>
@@ -436,7 +437,7 @@
                 <th>EMPOWER</th>
                 <th><span id="success">HP HIT</span></th>
                 <th>AUTO MISS</th>
-                <th><span id="average">AVG DAMAGE</span></th>
+                <th><span id="average">AVG USABLE DMG</span></th>
                 <th>AVG HP</th>
                 <th>BREAK</th>
                 <th>REDRAWS</th>
@@ -466,8 +467,11 @@
         heuristic, not an exhaustive optimal reroll solver. Combat misses refund
         spent tokens; story modes show tokens spent without assuming refunds. A
         die can be rerolled repeatedly after resolving criticals. Empower
-        applies only before the initial roll. Average HP is uncapped; the break
-        target and histogram show the chance of reaching remaining HP.
+        applies only before the initial roll. Combat damage stops at Defense ×
+        remaining HP. Redraws stop once a break is secured. Quill Throw still
+        predicts the full dice total. Maximize damage favors the highest chance
+        of dealing at least 1 HP among pools within 3% of the best expected HP
+        loss.
       </p>
       <p>
         Dice only; no card depletion or automatic minimum damage. On a final
@@ -495,8 +499,8 @@
       <p>
         Configurations with identical final dice and different upgrade paths are
         deduplicated. All legal pools within the selected bounds are screened,
-        then the top pools are resampled at the chosen precision. Very close
-        alternatives may change order.
+        then the top simulated pools are resampled at the chosen precision. Very
+        close alternatives may change order.
         <a href="https://www.shadowborne-games.com/pages/resources"
           >Official rules</a
         >
@@ -552,10 +556,102 @@
             }
       return [...m.values()];
     }
+    // Convolve one exploding die with a distribution of previous totals.
+    // F = (sum of five ordinary faces + x^critical * F) / 6.
+    // Only the first two blank faces can produce a new initial blank.
+    function addNonblank(prev, faces, limit) {
+      const next = new Float64Array(limit);
+      const critical = faces[5];
+      for (let i = 0; i < limit; i++) {
+        let mass = i >= critical ? next[i - critical] : 0;
+        for (let f = 0; f < 5; f++)
+          if (i >= faces[f]) mass += prev[i - faces[f]];
+        next[i] = mass / 6;
+      }
+      for (let i = 0; i < limit; i++) next[i] -= prev[i] / 3;
+      return next;
+    }
+
+    // Only totals below a break need individual bins. All remaining
+    // non-miss probability breaks the location, even for infinite crit chains.
+    function directCombat(c, o) {
+      const cap = o.def * o.hp;
+      const limit = Math.max(1, cap - o.mod);
+      let clean = new Float64Array(limit),
+        one = new Float64Array(limit);
+      clean[0] = 1;
+      let noBlank = 1,
+        oneBlank = 0;
+      c.pool.forEach((count, color) => {
+        for (let die = 0; die < count; die++) {
+          const nextOne = addNonblank(one, faces[color], limit);
+          for (let i = 0; i < limit; i++) nextOne[i] += clean[i] / 3;
+          one = nextOne;
+          clean = addNonblank(clean, faces[color], limit);
+          oneBlank = (oneBlank * 2) / 3 + noBlank / 3;
+          noBlank *= 2 / 3;
+        }
+      });
+      const valid = noBlank + oneBlank;
+      const miss = 1 - valid;
+      const hist = Array(Math.min(o.hp, 12) + 1).fill(0);
+      hist[0] = miss;
+      let avg = 0,
+        effective = 0,
+        below = 0,
+        hit = 0;
+      for (let i = 0; i < limit; i++) {
+        const p = Math.max(0, clean[i] + one[i]);
+        const damage = Math.max(0, i + o.mod);
+        if (damage >= cap) break;
+        const hp = Math.floor(damage / o.def);
+        below += p;
+        if (hp) hit += p;
+        avg += p * hp;
+        effective += p * damage;
+        hist[Math.min(hp, 12)] += p;
+      }
+      const kill = Math.max(0, valid - below);
+      hist[hist.length - 1] += kill;
+      return {
+        ...c,
+        avg: avg + kill * o.hp,
+        effective: effective + kill * cap,
+        hit: hit + kill,
+        miss,
+        kill,
+        hist,
+        net: 0,
+        emp: c.t * valid,
+      };
+    }
+
+    function rankPools(rows, o) {
+      const balance = o.mode === "combat" && o.goal === "avg";
+      const peak = rows.reduce((best, c) => (c.avg > best.avg ? c : best));
+      const floor = peak.avg * 0.97;
+      // One global cutoff keeps the comparison transitive.
+      rows.sort((a, b) => {
+        if (balance) {
+          const aNear = a.avg >= floor,
+            bNear = b.avg >= floor;
+          if (aNear !== bNear) return aNear ? -1 : 1;
+          if (aNear && a.hit !== b.hit) return b.hit - a.hit;
+        }
+        return (
+          score(b, o) - score(a, o) ||
+          a.t - b.t ||
+          a.net - b.net ||
+          (b.guessChance || 0) - (a.guessChance || 0)
+        );
+      });
+      return peak;
+    }
     function sim(c, o, n) {
       let hit = 0,
         miss = 0,
         raw = 0,
+        effective = 0,
         hps = 0,
         kill = 0,
         net = 0,
@@ -582,8 +678,8 @@
         for (; paid < o.rr || free > 0;) {
           let z = blanks(),
             total = sum() + o.mod + bonus;
-          const met =
-            (o.mode !== "combat" || o.goal === "hit") && total >= o.def;
+          const target = o.mode === "combat" && o.goal === "avg" ? o.hp : 1;
+          const met = total >= target * o.def;
           if (z < 2 && (met || (o.policy === "conserve" && total >= o.def)))
             break;
           let candidates = arr.filter(
@@ -610,7 +706,8 @@
         let fail = blanks() >= 2,
           draw = sum(),
           total = fail ? 0 : Math.max(0, draw + o.mod + bonus),
-          hp = fail ? 0 : Math.floor(total / o.def),
+          useful = o.mode === "combat" ? Math.min(total, o.hp * o.def) : total,
+          hp = Math.floor(useful / o.def),
           success = !fail && total >= o.def;
         if (fail) miss++;
         if (
@@ -622,6 +719,7 @@
         }
         if (success) hit++;
         raw += total;
+        effective += useful;
         hps += hp;
         if (!fail && hp >= o.hp) kill++;
         if (!fail || o.mode !== "combat") {
@@ -654,6 +752,7 @@
         hit: hit / n,
         miss: miss / n,
         raw: raw / n,
+        effective: effective / n,
         avg: hps / n,
         kill: kill / n,
         net: net / n,
@@ -684,6 +783,10 @@
             : "";
     }
     function show(c, o, ranked) {
+      $("poolTitle").textContent =
+        c === ranked[0] ? "Recommended pool" : "Selected pool";
+      $("reason").hidden =
+        c !== ranked[0] || o.mode !== "combat" || o.goal !== "avg";
       const other =
         c.pred &&
         ranked.find((row) => row.pool === c.pool && row.pred !== c.pred);
@@ -707,11 +810,14 @@
         ...(o.mode === "combat"
           ? [
               ["Hit (including zero HP)", pct(1 - c.miss)],
-              ["Hit for zero HP", pct(1 - c.miss - c.hit)],
+              ["Hit for zero HP", pct(Math.max(0, 1 - c.miss - c.hit))],
             ]
           : []),
         ["Automatic miss", pct(c.miss)],
-        [o.mode !== "combat" ? "Average sum" : "Average damage", num(c.raw)],
+        [
+          o.mode !== "combat" ? "Average sum" : "Average usable damage",
+          num(c.effective),
+        ],
         ...(o.mode !== "combat"
           ? []
           : [
@@ -751,7 +857,7 @@
       $("hist").innerHTML = c.hist
         .map(
           (p, i) =>
-            `<div class="hist"><span>${o.mode !== "combat" ? ["Fail", "Pass"][i] : i === c.hist.length - 1 ? i + "+ HP" : i + " HP"}</span><div class="bar"><i style="width:${100 * p}%"></i></div><b>${pct(p)}</b></div>`,
+            `<div class="hist"><span>${o.mode !== "combat" ? ["Fail", "Pass"][i] : i === c.hist.length - 1 && o.hp > 12 ? i + "+ HP" : i + " HP"}</span><div class="bar"><i style="width:${100 * p}%"></i></div><b>${pct(p)}</b></div>`,
         )
         .join("");
     }
@@ -774,7 +880,7 @@
           ? "Check outcomes"
           : "Round outcomes";
       $("success").textContent = combat ? "HP HIT" : "SUCCESS";
-      $("average").textContent = combat ? "AVG DAMAGE" : "AVG SUM";
+      $("average").textContent = combat ? "AVG USABLE DMG" : "AVG SUM";
       $("results").classList.toggle("check", !combat);
       $("ability").disabled = !combat;
       $("rearLabel").hidden = !combat || $("ability").value !== "bs";
@@ -852,51 +958,63 @@
       $("run").disabled = true;
       $("results").hidden = true;
       seed = 123456789;
-      let rank = (a, b) =>
-        score(b, o) - score(a, o) ||
-        a.t - b.t ||
-        a.net - b.net ||
-        (b.guessChance || 0) - (a.guessChance || 0);
+      const direct =
+        o.mode === "combat" && !o.rr && ["normal", "bs"].includes(o.ability);
       let all = [];
       let screen = Math.min(
         o.quality,
         Math.max(500, Math.floor(1500000 / cs.length)),
       );
       for (let i = 0; i < cs.length; i++) {
-        all.push(sim(cs[i], o, screen));
+        all.push(direct ? directCombat(cs[i], o) : sim(cs[i], o, screen));
         if (i % 12 === 0) {
           $("status").textContent = `Screening ${i + 1} / ${cs.length} pools…`;
           await new Promise((r) => setTimeout(r, 0));
         }
       }
-      all.sort(rank);
+      const screenedPeak = rankPools(all, o);
       let top = all.slice(0, Math.min(40, all.length)); // Keep both predictions for each shortlisted pool, even when one ranks poorly.
+      if (
+        o.mode === "combat" &&
+        o.goal === "avg" &&
+        !top.includes(screenedPeak)
+      )
+        top[top.length - 1] = screenedPeak;
       if (compare) {
         const pools = new Map();
+        if (o.goal === "avg") pools.set(screenedPeak.pool.join(","), true);
         for (const c of all) {
           pools.set(c.pool.join(","), true);
           if (pools.size === 20) break;
         }
         top = all.filter((c) => pools.has(c.pool.join(",")));
       }
-      let final = [];
-      for (let i = 0; i < top.length; i++) {
-        $("status").textContent = `Refining ${i + 1} / ${top.length} pools…`;
-        await new Promise((r) => setTimeout(r, 0));
-        final.push(sim(top[i], o, o.quality));
-      }
-      final.sort(rank);
+      let final = direct ? top : [];
+      if (!direct)
+        for (let i = 0; i < top.length; i++) {
+          $("status").textContent = `Refining ${i + 1} / ${top.length} pools…`;
+          await new Promise((r) => setTimeout(r, 0));
+          final.push(sim(top[i], o, o.quality));
+        }
+      const peak = rankPools(final, o);
+      const pick = final[0];
+      $("reason").textContent = !peak.avg
+        ? "No HP damage found."
+        : pick.avg === peak.avg
+          ? "Highest expected HP loss. No pool within 3% has a better chance of dealing damage."
+          : `Retains ${pct(pick.avg / peak.avg)} of the best expected HP loss and improves the chance of dealing damage by ${((pick.hit - peak.hit) * 100).toFixed(2)} percentage points compared with the highest average.`;
       show(final[0], o, final);
       $("rows").innerHTML = final
         .map(
           (c, i) =>
-            `<tr data-i="${i}" style="cursor:pointer"><td>${dice(c.pool)}${predictionText(c, o) ? `<div><small>${predictionText(c, o)}</small></div>` : ""}</td><td>${c.t}</td><td>${pct(c.hit)}</td><td>${pct(c.miss)}</td><td>${num(c.raw)}</td><td>${o.mode !== "combat" ? "—" : num(c.avg)}</td><td>${o.mode !== "combat" ? "—" : pct(c.kill)}</td><td>${num(c.net)}</td></tr>`,
+            `<tr data-i="${i}" style="cursor:pointer"><td>${dice(c.pool)}${predictionText(c, o) ? `<div><small>${predictionText(c, o)}</small></div>` : ""}</td><td>${c.t}</td><td>${pct(c.hit)}</td><td>${pct(c.miss)}</td><td>${num(c.effective)}</td><td>${o.mode !== "combat" ? "—" : num(c.avg)}</td><td>${o.mode !== "combat" ? "—" : pct(c.kill)}</td><td>${num(c.net)}</td></tr>`,
         )
         .join("");
       for (let tr of $("rows").rows)
         tr.onclick = () => show(final[+tr.dataset.i], o, final);
-      $("status").textContent =
-        `Screened ${cs.length} legal pools; refined ${final.length} with ${o.quality.toLocaleString()} trials each. Reproducible seeded simulation.`;
+      $("status").textContent = direct
+        ? `Calculated ${cs.length} pools directly from dice probabilities, including criticals.`
+        : `Screened ${cs.length} legal pools; refined ${final.length} with ${o.quality.toLocaleString()} trials each. Reproducible seeded simulation.`;
       $("results").hidden = false;
       controls.forEach((el) => (el.disabled = false));
       syncAbility();

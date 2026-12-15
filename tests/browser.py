@@ -84,6 +84,17 @@ with sync_playwright() as pw:
         page.select_option("#mode", "check")
         run()
         assert page.locator("#rows tr").count() == 10
+        page.select_option("#mode", "combat")
+        page.fill("#y", "1")
+        page.fill("#def", "2")
+        page.fill("#hp", "6")
+        page.fill("#rr", "0")
+        assert "1.836" in run()
+        assert page.locator("#rows tr").first.locator(".dice").all_text_contents() == ["3W","1Y"]
+        assert "directly" in page.inner_text("#status") and page.is_visible("#reason")
+        page.fill("#hp", "1")
+        run()
+        assert page.locator("#hist span").all_text_contents() == ["0 HP","1 HP"]
         print(width, "passed")
         page.close()
     browser.close()
