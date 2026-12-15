@@ -16,6 +16,31 @@ with sync_playwright() as pw:
         assert page.get_by_label("Reroll tokens").is_visible()
         assert page.get_by_label("Enemy HP").is_visible()
         assert page.locator(".pool input").count() == 3 and not page.locator("#w").count()
+        assert page.inner_text("#advanced summary") == "Settings"
+        assert page.inner_text("#run") == "Calculate optimal dice"
+        page.fill("#rr", "")
+        page.press("#rr", "Tab")
+        assert page.input_value("#rr") == "0"
+        page.fill("#def", "")
+        page.click("#run")
+        assert page.input_value("#def") == "0" and not page.is_visible("#results")
+        page.fill("#def", "7")
+        page.fill("#y", "2")
+        page.select_option("#mode", "check")
+        assert page.input_value("#def") == "5" and page.input_value("#rr") == "1"
+        page.fill("#def", "4")
+        page.fill("#rr", "3")
+        page.select_option("#mode", "round")
+        assert page.input_value("#y") == "0" and page.input_value("#def") == "5"
+        page.fill("#y", "1")
+        page.fill("#def", "6")
+        for mode, armor, rerolls in [("combat","7","0"),("check","4","3"),("round","6","1")]:
+            page.select_option("#mode", mode)
+            assert page.input_value("#def") == armor and page.input_value("#rr") == rerolls
+        assert page.input_value("#y") == "1"
+        page.select_option("#mode", "combat")
+        assert page.input_value("#y") == "2"
+        page.reload()
         page.click("#advanced summary")
         page.select_option("#quality", "5000")
 
@@ -23,6 +48,7 @@ with sync_playwright() as pw:
             page.click("#run")
             page.wait_for_selector("#results:visible")
             assert not errors, errors
+            assert not page.is_visible("#status")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             if page.input_value("#mode") == "combat":
                 assert page.is_visible("#outcomes")
@@ -30,7 +56,7 @@ with sync_playwright() as pw:
             assert page.locator(".scroll").evaluate("el => el.scrollWidth <= el.clientWidth")
             assert page.locator("#rows tr").first.evaluate("el => getComputedStyle(el).display") == ("grid" if width <= 740 else "table-row")
             if page.input_value("#mode") != "combat":
-                assert page.locator("#stats small").all_text_contents() == ["Success Rate", "Empowers", "Rerolls"]
+                assert page.locator("#stats small").all_text_contents() == ["Success Rate", "Empowers", "Avg Rerolls"]
                 assert page.locator("#rows tr").first.locator("td").count() == 6
             assert page.is_visible("#roundRisk") == (page.input_value("#mode") == "round")
             return page.inner_text("#stats")
@@ -128,11 +154,10 @@ with sync_playwright() as pw:
         assert page.locator("#stats .big").nth(1).inner_text() == "4.00"
         assert page.locator("#rows tr").first.locator("td").nth(3).inner_text() == "4.00"
         assert page.locator("#rows tr").first.locator(".dice").all_text_contents() == ["3W","1Y"]
-        assert "directly" in page.inner_text("#status")
         assert page.locator("#stats .big").all_text_contents()[-2:] == ["0", "0"]
         assert page.inner_text("#poolTitle") == "Optimal Strategy"
         assert page.inner_text("#distribution") == "Roll Distribution"
-        labels = ["Success Rate", "Auto-Fail Rate", "Avg Total", "Empowers", "Rerolls"]
+        labels = ["Success Rate", "Auto-Fail Rate", "Avg Total", "Empowers", "Avg Rerolls"]
         assert page.locator("#stats small").all_text_contents() == [labels[0], "Average Total", *labels[3:]]
         assert page.inner_text("#objective") == "Highest Avg"
         assert "Chance of 0 damage" in page.inner_text("#summary")

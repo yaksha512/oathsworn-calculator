@@ -615,7 +615,7 @@
         <small>White dice are chosen automatically (up to 10).</small>
       </div>
       <details id="advanced">
-        <summary>Simulation settings</summary>
+        <summary>Settings</summary>
         <div class="grid">
           <label
             >Simulation precision<select id="quality">
@@ -632,7 +632,7 @@
           >
         </div>
       </details>
-      <button id="run">Simulate optimal dice</button>
+      <button id="run">Calculate optimal dice</button>
       <p id="status" role="status"></p>
     </section>
     <section id="results" hidden>
@@ -665,7 +665,7 @@
                 <th>Auto-Fail Rate</th>
                 <th>Avg Total</th>
                 <th>Empowers</th>
-                <th>Rerolls</th>
+                <th>Avg Rerolls</th>
               </tr>
             </thead>
             <tbody id="rows"></tbody>
@@ -726,7 +726,7 @@
         roll total in story modes. Automatic misses count as zero. Expected
         Damage is HP lost after Armor, capped at Enemy HP. Auto-Fail counts two
         or more initial blanks after rerolls. Zero damage also includes hits
-        below Armor. Empowers shows tokens committed and Rerolls shows average
+        below Armor. Empowers shows tokens committed and Avg Rerolls shows average
         paid tokens after modeled refunds.
       </p>
       <p>
@@ -1033,7 +1033,7 @@
       "Auto-Fail Rate",
       "Avg Total",
       "Empowers",
-      "Rerolls",
+      "Avg Rerolls",
     ];
     const tokenCount = (value) => String(Number(value.toFixed(2)));
     function values(c, o) {
@@ -1106,7 +1106,30 @@
       $("predictionLabel").hidden = !combat || $("ability").value !== "ps";
       $("prediction").disabled = !combat || $("ability").value !== "ps";
     }
-    $("mode").onchange = syncAbility;
+    const numbers = document.querySelectorAll('main input[type="number"]');
+    const modeValues = new Map();
+    let currentMode = $("mode").value;
+
+    function fillBlank(field) {
+      if (field.value === "" && !field.validity.badInput) field.value = "0";
+    }
+    for (const field of numbers) {
+      field.addEventListener("blur", () => fillBlank(field));
+    }
+    $("mode").onchange = () => {
+      const saved = new Map();
+      for (const field of numbers) {
+        fillBlank(field);
+        saved.set(field.id, field.value);
+      }
+      modeValues.set(currentMode, saved);
+      currentMode = $("mode").value;
+      const restored = modeValues.get(currentMode);
+      for (const field of numbers) {
+        field.value = restored?.get(field.id) ?? field.defaultValue;
+      }
+      syncAbility();
+    };
     $("ability").onchange = syncAbility;
     syncAbility();
     document.querySelector("main").addEventListener("input", () => {
@@ -1134,6 +1157,7 @@
         "quality",
       ]) {
         let el = $(id);
+        if (el.type === "number") fillBlank(el);
         el.required = true;
         o[id] = Math.trunc(Number(el.value));
         if (!el.checkValidity() || !Number.isFinite(o[id])) {
@@ -1195,9 +1219,7 @@
       // Large pass-probability searches can still refine a shortlist.
       // Damage recommendations always use the global peak across all pools.
       let final = all;
-      let refined = false;
       if (!direct && trials < o.quality) {
-        refined = true;
         const shortlist = all.slice(0, 40);
         const paired = new Set(shortlist.map((c) => c.pool));
         final = [];
@@ -1233,9 +1255,7 @@
           }
         };
       }
-      $("status").textContent = direct
-        ? `Calculated ${cs.length} pools directly from dice probabilities, including criticals.`
-        : `${refined ? `Screened ${cs.length} pools and refined ${final.length}` : `Simulated all ${cs.length} pools`} with ${o.quality.toLocaleString()} trials each.`;
+      $("status").textContent = "";
       $("results").hidden = false;
       controls.forEach((el) => (el.disabled = false));
       syncAbility();
