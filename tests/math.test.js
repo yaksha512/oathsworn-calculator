@@ -193,3 +193,20 @@ test("one HP makes average loss equal to damage probability", () => {
     near(r.avg, r.kill, 1e-12);
   }
 });
+
+test("global reliability window covers mixed colors and all Empower budgets", () => {
+  const { configs, directCombat, rankPools } = engine();
+  for (const extra of [0, 5]) {
+    const o = { ...options, goal: "avg", y: 2, r: 1, b: 1, w: 6,
+      optional: true, extra, def: 4, hp: 5 };
+    const rows = configs(o).map(c => directCombat(c, o));
+    assert.ok(rows.length > 40);
+    assert.ok(rows.some(c => c.pool.every(n => n > 0)));
+    assert.deepEqual([...new Set(rows.map(c => c.t))].sort(), [0, 1, 2]);
+    const floor = .97 * Math.max(...rows.map(c => c.avg));
+    const bestHit = Math.max(...rows.filter(c => c.avg >= floor).map(c => c.hit));
+    rankPools(rows, o);
+    assert.ok(rows[0].avg >= floor);
+    assert.equal(rows[0].hit, bestHit);
+  }
+});

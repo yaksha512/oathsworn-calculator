@@ -32,7 +32,7 @@ with sync_playwright() as pw:
         assert page.locator("#rows tr").count() == 11
         page.select_option("#goal", "hit")
         run()
-        chances = [float(x.rstrip("%")) for x in page.locator("#rows td:nth-child(3)").all_text_contents()]
+        chances = [float(x.rstrip("%")) for x in page.locator("#rows td:nth-child(2)").all_text_contents()]
         assert chances == sorted(chances, reverse=True)
         page.select_option("#goal", "avg")
         page.select_option("#ability", "bs")
@@ -40,28 +40,31 @@ with sync_playwright() as pw:
         run()
         before = page.locator("#rows tr").count()
         page.select_option("#rear", "yes")
-        assert "Battleflow" in run()
+        run()
+        assert "Rear" in page.inner_text("#best")
         assert page.locator("#rows tr").count() > before
         page.fill("#emp", "1")
         page.select_option("#ability", "ps")
-        assert "Correct initial" in run()
+        run()
         rows = page.inner_text("#rows")
-        assert rows.count("Predict hit") == rows.count("Predict miss") == 20
+        assert rows.count("Predict hit") == rows.count("Predict miss") > 20
         page.locator("#rows tr").filter(has_text="Predict miss").first.click()
         assert "Predict miss" in page.inner_text("#best")
-        assert "predict hit instead" in page.inner_text("#comparison")
+        assert "Predict miss" in page.inner_text("#rows .selected")
         page.select_option("#prediction", "hit")
         run()
         assert "Predict miss" not in page.inner_text("#rows")
         page.select_option("#ability", "qt")
-        assert "Animus" in run()
+        run()
+        assert "Animus" in page.inner_text("#best")
         page.select_option("#mode", "check")
         assert page.inner_text("#target") == "Check difficulty"
         assert page.input_value("#checkEmp") == "0"
         assert not page.is_visible("#mightPool") and not page.is_visible("#optional")
         assert not page.locator("#hp:visible,#goal:visible,#ability:visible").count()
         assert page.is_disabled("#ability") and not page.is_visible("#quillLabel")
-        assert "Check success" in run() and "Animus" not in page.inner_text("#stats")
+        run()
+        assert "Average successes" in page.inner_text("#summary") and "Animus" not in page.inner_text("#best")
         page.fill("#checkEmp","1")
         run()
         assert page.locator("#rows .d3").count()
@@ -71,7 +74,8 @@ with sync_playwright() as pw:
         assert not page.locator("#hp:visible,#ability:visible,#goal:visible,#optional:visible").count()
         page.fill("#emp","0")
         page.fill("#y","1")
-        assert "Lose 1 HP" in run()
+        run()
+        assert "Lose 1 HP" in page.inner_text("#summary")
         assert page.locator("#rows tr").count() == 21
         page.select_option("#mode","check")
         run()
@@ -91,7 +95,16 @@ with sync_playwright() as pw:
         page.fill("#rr", "0")
         assert "1.836" in run()
         assert page.locator("#rows tr").first.locator(".dice").all_text_contents() == ["3W","1Y"]
-        assert "directly" in page.inner_text("#status") and page.is_visible("#reason")
+        assert "directly" in page.inner_text("#status")
+        assert page.inner_text("#poolTitle") == "Optimal Strategy"
+        assert page.inner_text("#distribution") == "Damage distribution"
+        labels = ["Success Rate", "Auto-Fail Rate", "Avg Total", "Empowers", "Rerolls"]
+        assert page.locator("#stats small").all_text_contents() == labels
+        assert page.locator("th").all_text_contents() == ["Dice Combination", *labels]
+        assert page.locator("#summary strong").all_text_contents() == ["1.84", "2", "40.74%"]
+        page.locator("#rows tr").nth(1).click()
+        assert page.locator("#stats .big").all_text_contents() == page.locator("#rows .selected td").all_text_contents()[1:]
+        assert page.locator("#summary strong").last.inner_text() == page.locator("#hist b").first.inner_text()
         page.fill("#hp", "1")
         run()
         assert page.locator("#hist span").all_text_contents() == ["0 HP","1 HP"]
