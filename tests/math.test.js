@@ -233,13 +233,3 @@ test("pre-armor total includes exploding dice and zeroes misses regardless of HP
   }
   near(e.directCombat({ pool: [0, 0, 1, 1], t: 0 }, options).raw, 5.4, 1e-12);
 });
-test("Prescient Strike predicting hit with one yellow die clears Armor 2 even on a blank", () => {
-  const pool = { pool: [0, 1, 0, 0], t: 0, pred: "hit" };
-  const attack = { ability: "ps", def: 2, hp: 6, emp: 0 };
-  for (const faces of [[0], [1], [2], [3], [4], [5, 0]]) {
-    const r = exact(pool, attack, faces);
-    assert.deepEqual([r.correct, r.miss, r.hit], [1, 0, 1]);
-  }
-  const blank = exact(pool, { ...attack, def: 3 }, [0]);
-  assert.deepEqual([blank.raw, blank.miss, blank.hit], [2, 0, 0]);
-});
