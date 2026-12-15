@@ -67,7 +67,6 @@ with sync_playwright() as pw:
             assert page.is_visible("#roundRisk") == (page.input_value("#mode") == "round")
             return page.inner_text("#stats")
 
-        assert not page.is_visible("#predictionLabel")
         page.fill("#emp", "0")
         assert page.inner_text("#mightPool h2") == "Dice Pool"
         for color in ("Yellow", "Red", "Black"):
@@ -91,18 +90,25 @@ with sync_playwright() as pw:
         assert chances == sorted(chances, reverse=True)
         page.select_option("#goal", "avg")
         page.select_option("#ability", "bs")
-        assert page.locator("#rows tr").count()
+        assert not page.locator("#rear, #rearLabel").count()
         run()
-        before = page.locator("#rows tr").count()
-        page.select_option("#rear", "yes")
-        run()
-        assert "Rear" in page.inner_text("#best")
-        assert page.locator("#rows tr").count() > before
+        assert "Rear · Empowered ×5" in page.inner_text("#best")
+        assert page.locator("#rows tr").count() > 11
+        page.select_option("#ability", "normal")
+        assert run() == standard
+        assert page.locator("#rows tr").count() == 11
         page.fill("#emp", "1")
         page.select_option("#ability", "ps")
         run()
-        rows = page.inner_text("#rows")
-        assert rows.count("Predict hit") == rows.count("Predict miss") > 20
+        assert page.locator("#prediction, #predictionLabel").count() == 0
+
+        def check_predictions():
+            pools = page.locator("#rows td:first-child").all_inner_texts()
+            hits = sorted(x.removesuffix("Predict hit") for x in pools if x.endswith("Predict hit"))
+            misses = sorted(x.removesuffix("Predict miss") for x in pools if x.endswith("Predict miss"))
+            assert hits == misses and len(hits) > 20
+
+        check_predictions()
         page.locator("#rows tr").filter(has_text="Predict miss").first.click()
         assert "Predict miss" in page.inner_text("#best")
         assert "Predict miss" in page.inner_text("#rows .selected")
@@ -110,12 +116,15 @@ with sync_playwright() as pw:
         assert rates.startswith("Initial miss chance ")
         assert rates.endswith("After reroll(s) " + page.locator("#stats .big").nth(1).inner_text())
         assert float(rates.split()[3].rstrip("%")) > float(rates.split()[-1].rstrip("%"))
-        page.select_option("#prediction", "hit")
+        page.select_option("#goal", "hit")
         page.fill("#rr", "0")
         run()
-        assert "Predict miss" not in page.inner_text("#rows")
+        check_predictions()
+        page.locator("#rows tr").filter(has_text="Predict hit").first.click()
+        assert "Predict hit" in page.inner_text("#best")
         rates = page.inner_text("#missRates").split()
         assert rates[3] == rates[-1], rates
+        page.select_option("#goal", "avg")
         page.fill("#rr", "1")
         page.select_option("#ability", "qt")
         run()
@@ -187,10 +196,7 @@ with sync_playwright() as pw:
         assert page.locator("#hist span").all_text_contents() == ["0 HP","1 HP"]
         page.fill("#hp", "6")
         page.select_option("#ability", "bs")
-        assert page.inner_text("#ability option:checked") == "Avi · Backstab"
-        page.select_option("#rear", "no")
-        assert page.inner_text("#rear option:checked") == "Front or Side"
-        page.select_option("#rear", "yes")
+        assert page.inner_text("#ability option:checked") == "Avi · Backstab (Rear)"
         for color in ("y", "r", "b"):
             page.fill("#" + color, "2")
         for goal, badge in (("avg", "Highest Avg"), ("hit", "Missing Minimized")):
