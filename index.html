@@ -134,6 +134,12 @@
       font-size: 11px;
       color: var(--muted);
     }
+    @media (min-width: 741px) {
+      th:last-child,
+      td:last-child {
+        padding-right: 24px;
+      }
+    }
     tr.selected td {
       background: #2d3035;
     }
@@ -888,7 +894,7 @@
       return [
         pct(c.hit),
         pct(c.miss),
-        num(c.raw),
+        c.raw.toFixed(2),
         tokenCount(c.t),
         tokenCount(c.net),
       ];

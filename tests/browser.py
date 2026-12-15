@@ -33,6 +33,8 @@ with sync_playwright() as pw:
         page.fill("#emp", "0")
         assert page.inner_text("#mightPool h2") == "Dice Pool"
         standard = run()
+        padding = page.locator("#rows td:last-child").first.evaluate("el => getComputedStyle(el).paddingRight")
+        assert padding == ("24px" if width > 740 else "0px")
         assert all(len(v.partition(".")[2]) <= 2 for v in page.locator("#rows td:last-child").all_text_contents())
         assert page.locator("#rows tr").count() == 11
         page.select_option("#goal", "hit")
@@ -99,8 +101,8 @@ with sync_playwright() as pw:
         page.fill("#hp", "6")
         page.fill("#rr", "0")
         run()
-        assert page.locator("#stats .big").nth(2).inner_text() == "4.000"
-        assert page.locator("#rows tr").first.locator("td").nth(3).inner_text() == "4.000"
+        assert page.locator("#stats .big").nth(2).inner_text() == "4.00"
+        assert page.locator("#rows tr").first.locator("td").nth(3).inner_text() == "4.00"
         assert page.locator("#rows tr").first.locator(".dice").all_text_contents() == ["3W","1Y"]
         assert "directly" in page.inner_text("#status")
         assert page.locator("#stats .big").all_text_contents()[-2:] == ["0", "0"]
