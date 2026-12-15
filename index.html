@@ -350,19 +350,14 @@
       </div>
       <div class="grid numbers">
         <label id="deflabel"
-          ><span id="target">Enemy Defense</span
+          ><span id="target">Enemy Armor</span
           ><input id="def" type="number" min="1" max="100" value="5"
         /></label>
         <label
-          >Enemy Remaining HP<input
-            id="hp"
-            type="number"
-            min="1"
-            max="100"
-            value="3"
+          >Enemy HP<input id="hp" type="number" min="1" max="100" value="3"
         /></label>
         <label
-          >Redraw tokens<input id="rr" type="number" min="0" max="10" value="1"
+          >Reroll tokens<input id="rr" type="number" min="0" max="10" value="1"
         /></label>
         <label
           >Empower ×3 tokens<input
@@ -389,7 +384,7 @@
       </p>
       <p id="roundHint" hidden>
         Roll once per Oathsworn. Any subset of colored Might is allowed. Meet
-        Enemy Defense without an automatic miss or lose 1 HP. No special or item
+        Enemy Armor without an automatic miss or lose 1 HP. No special or item
         abilities.
       </p>
       <div id="mightPool">
@@ -483,16 +478,16 @@
         heuristic, not an exhaustive optimal reroll solver. Combat misses refund
         spent tokens; story modes show tokens spent without assuming refunds. A
         die can be rerolled repeatedly after resolving criticals. Empower
-        applies only before the initial roll. Combat damage stops at Defense ×
-        remaining HP. Redraws stop once a break is secured. Quill Throw still
-        predicts the full dice total. Maximize damage favors the highest chance
-        of dealing at least 1 HP among pools within 3% of the best expected HP
-        loss.
+        applies only before the initial roll. Usable combat damage stops at
+        Armor × remaining HP. Rerolls stop once a break is secured. Quill Throw
+        still predicts the full dice total. Maximize damage favors the highest
+        chance of dealing at least 1 HP among pools within 3% of the best
+        expected HP loss.
       </p>
       <p>
         Dice only; no card depletion or automatic minimum damage. On a final
-        combat miss, Determination refunds spent tokens. A hit below Defense
-        deals zero HP and gives no refund.
+        combat miss, Determination refunds spent tokens. A hit below Armor deals
+        zero HP and gives no refund.
       </p>
       <p>
         Backstab grants up to five extra upgrades from the rear. Breaking a
@@ -507,17 +502,18 @@
       <p>
         Quill Throw attacks up to three different enemies in range 2 with one
         shared roll. Results cover the entered target. Predict drawn damage
-        before the attack, excluding modifiers and Defense. Within ±2, pay 4
+        before the attack, excluding modifiers and Armor. Within ±2, pay 4
         Animus instead of 5. The best sampled prediction minimizes expected cost
         for each pool. The card leaves miss and redraw treatment unclear, so
         select an assumption above.
       </p>
       <p>
-        Avg Total is expected HP damage after Defense and the remaining HP cap,
-        or the average sum in story modes. Auto-Fail counts two or more initial
-        blanks after rerolls. Zero damage also includes hits below Defense.
-        Empowers shows tokens committed and Rerolls shows average paid tokens
-        after modeled refunds.
+        Avg Total averages attack damage before Armor and the HP cap, or the
+        roll total in story modes. Automatic misses count as zero. Expected
+        Damage is HP lost after Armor, capped at Enemy HP. Auto-Fail counts two
+        or more initial blanks after rerolls. Zero damage also includes hits
+        below Armor. Empowers shows tokens committed and Rerolls shows average
+        paid tokens after modeled refunds.
       </p>
       <p>
         Configurations with identical final dice and different upgrade paths are
@@ -618,6 +614,16 @@
       });
       const valid = noBlank + oneBlank;
       const miss = 1 - valid;
+      // A die contributes only when at most one OTHER initial die is blank.
+      // Its own blank scores zero. Exploding adds 1/6 of the mean recursively.
+      const others = c.pool.reduce((sum, count) => sum + count, 0) - 1;
+      const eligible = others <= 1 ? 1 : (2 / 3) ** others * (1 + others / 2);
+      const mean = c.pool.reduce(
+        (sum, count, color) =>
+          sum + (count * faces[color].reduce((a, b) => a + b, 0)) / 5,
+        0,
+      );
+      let raw = eligible * mean + valid * o.mod;
       const hist = Array(Math.min(o.hp, 12) + 1).fill(0);
       hist[0] = miss;
       let avg = 0,
@@ -627,6 +633,7 @@
       for (let i = 0; i < limit; i++) {
         const p = Math.max(0, clean[i] + one[i]);
         const damage = Math.max(0, i + o.mod);
+        if (i + o.mod < 0) raw -= p * (i + o.mod);
         if (damage >= cap) break;
         const hp = Math.floor(damage / o.def);
         below += p;
@@ -639,6 +646,7 @@
       hist[hist.length - 1] += kill;
       return {
         ...c,
+        raw,
         avg: avg + kill * o.hp,
         effective: effective + kill * cap,
         hit: hit + kill,
@@ -814,13 +822,7 @@
       "Rerolls",
     ];
     function values(c, o) {
-      return [
-        pct(c.hit),
-        pct(c.miss),
-        num(o.mode === "combat" ? c.avg : c.effective),
-        c.t,
-        num(c.net),
-      ];
+      return [pct(c.hit), pct(c.miss), num(c.raw), c.t, num(c.net)];
     }
     function combination(c, o) {
       const prediction = predictionText(c, o);
@@ -865,7 +867,7 @@
       let combat = $("mode").value === "combat";
       $("setup").classList.toggle("story", !combat);
       const check = $("mode").value === "check";
-      $("target").textContent = check ? "Check difficulty" : "Enemy Defense";
+      $("target").textContent = check ? "Check difficulty" : "Enemy Armor";
       $("mightPool").hidden = check;
       $("checkHint").hidden = !check;
       $("roundHint").hidden = combat || check;

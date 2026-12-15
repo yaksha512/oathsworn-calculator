@@ -12,8 +12,9 @@ with sync_playwright() as pw:
         assert page.input_value("#quality") == "20000" and page.input_value("#optional") == "no"
         assert not page.locator("#extra,#mod,#policy,#spend").count()
         assert page.locator("#goal option").all_text_contents() == ["Maximize damage", "Deal at least 1 hp"]
-        assert page.get_by_label("Enemy Defense").is_visible()
-        assert page.get_by_label("Enemy Remaining HP").is_visible()
+        assert page.get_by_label("Enemy Armor").is_visible()
+        assert page.get_by_label("Reroll tokens").is_visible()
+        assert page.get_by_label("Enemy HP").is_visible()
         assert page.locator(".pool input").count() == 3 and not page.locator("#w").count()
         page.click("#advanced summary")
         page.select_option("#quality", "5000")
@@ -70,7 +71,7 @@ with sync_playwright() as pw:
         assert page.locator("#rows .d3").count()
         page.fill("#checkEmp","0")
         page.select_option("#mode","round")
-        assert page.inner_text("#target") == "Enemy Defense"
+        assert page.inner_text("#target") == "Enemy Armor"
         assert not page.locator("#hp:visible,#ability:visible,#goal:visible,#optional:visible").count()
         page.fill("#emp","0")
         page.fill("#y","1")
@@ -93,7 +94,9 @@ with sync_playwright() as pw:
         page.fill("#def", "2")
         page.fill("#hp", "6")
         page.fill("#rr", "0")
-        assert "1.836" in run()
+        run()
+        assert page.locator("#stats .big").nth(2).inner_text() == "4.000"
+        assert page.locator("#rows tr").first.locator("td").nth(3).inner_text() == "4.000"
         assert page.locator("#rows tr").first.locator(".dice").all_text_contents() == ["3W","1Y"]
         assert "directly" in page.inner_text("#status")
         assert page.inner_text("#poolTitle") == "Optimal Strategy"

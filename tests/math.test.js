@@ -197,16 +197,39 @@ test("one HP makes average loss equal to damage probability", () => {
 test("global reliability window covers mixed colors and all Empower budgets", () => {
   const { configs, directCombat, rankPools } = engine();
   for (const extra of [0, 5]) {
-    const o = { ...options, goal: "avg", y: 2, r: 1, b: 1, w: 6,
-      optional: true, extra, def: 4, hp: 5 };
-    const rows = configs(o).map(c => directCombat(c, o));
+    const o = {
+      ...options,
+      goal: "avg",
+      y: 2,
+      r: 1,
+      b: 1,
+      w: 6,
+      optional: true,
+      extra,
+      def: 4,
+      hp: 5,
+    };
+    const rows = configs(o).map((c) => directCombat(c, o));
     assert.ok(rows.length > 40);
-    assert.ok(rows.some(c => c.pool.every(n => n > 0)));
-    assert.deepEqual([...new Set(rows.map(c => c.t))].sort(), [0, 1, 2]);
-    const floor = .97 * Math.max(...rows.map(c => c.avg));
-    const bestHit = Math.max(...rows.filter(c => c.avg >= floor).map(c => c.hit));
+    assert.ok(rows.some((c) => c.pool.every((n) => n > 0)));
+    assert.deepEqual([...new Set(rows.map((c) => c.t))].sort(), [0, 1, 2]);
+    const floor = 0.97 * Math.max(...rows.map((c) => c.avg));
+    const bestHit = Math.max(
+      ...rows.filter((c) => c.avg >= floor).map((c) => c.hit),
+    );
     rankPools(rows, o);
     assert.ok(rows[0].avg >= floor);
     assert.equal(rows[0].hit, bestHit);
   }
+});
+
+test("pre-armor total includes exploding dice and zeroes misses regardless of HP cap", () => {
+  const e = engine();
+  const c = { pool: [3, 1, 0, 0], t: 0 };
+  for (const hp of [1, 6]) {
+    const o = { ...options, def: 2, hp };
+    near(e.directCombat(c, o).raw, 4, 1e-12);
+    near(e.sim(c, o, 100000).raw, 4, 0.05);
+  }
+  near(e.directCombat({ pool: [0, 0, 1, 1], t: 0 }, options).raw, 5.4, 1e-12);
 });
