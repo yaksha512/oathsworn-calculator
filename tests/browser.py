@@ -12,8 +12,9 @@ with sync_playwright() as pw:
         assert page.input_value("#quality") == "20000" and page.input_value("#optional") == "no"
         assert not page.locator("#extra,#mod,#policy,#spend").count()
         assert page.locator("#goal option").all_text_contents() == ["Maximize damage", "Deal at least 1 hp"]
-        assert page.get_by_label("Enemy Defense").is_visible()
-        assert page.get_by_label("Enemy Remaining HP").is_visible()
+        assert page.get_by_label("Enemy Armor").is_visible()
+        assert page.get_by_label("Reroll tokens").is_visible()
+        assert page.get_by_label("Enemy HP").is_visible()
         assert page.locator(".pool input").count() == 3 and not page.locator("#w").count()
         page.click("#advanced summary")
         page.select_option("#quality", "5000")
@@ -23,16 +24,38 @@ with sync_playwright() as pw:
             page.wait_for_selector("#results:visible")
             assert not errors, errors
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-            assert abs(sum(float(x[:-1]) for x in page.locator("#hist b").all_text_contents()) - 100) < .1
+            if page.input_value("#mode") == "combat":
+                assert page.is_visible("#outcomes")
+                assert abs(sum(float(x[:-1]) for x in page.locator("#hist b").all_text_contents()) - 100) < .1
+            assert page.locator(".scroll").evaluate("el => el.scrollWidth <= el.clientWidth")
+            assert page.locator("#rows tr").first.evaluate("el => getComputedStyle(el).display") == ("grid" if width <= 740 else "table-row")
+            if page.input_value("#mode") != "combat":
+                assert page.locator("#stats small").all_text_contents() == ["Success Rate", "Empowers", "Rerolls"]
+                assert page.locator("#rows tr").first.locator("td").count() == 6
+            assert page.is_visible("#roundRisk") == (page.input_value("#mode") == "round")
             return page.inner_text("#stats")
 
         assert not page.is_visible("#predictionLabel")
         page.fill("#emp", "0")
+        assert page.inner_text("#mightPool h2") == "Dice Pool"
+        for color in ("Yellow", "Red", "Black"):
+            assert page.get_by_role("spinbutton", name=color + " Might").is_visible()
+        assert not page.inner_text(".pool").strip()
         standard = run()
+        if width <= 740:
+            stats = page.locator("#stats > div")
+            empower, reroll = [stats.nth(i).bounding_box() for i in (2, 3)]
+            assert stats.nth(3).evaluate("el => getComputedStyle(el).borderTopWidth") == "0px"
+            assert empower["y"] == reroll["y"] > stats.nth(1).bounding_box()["y"]
+            assert reroll["x"] >= empower["x"] + empower["width"]
+        padding = page.locator("#rows td:last-child").first.evaluate("el => getComputedStyle(el).paddingRight")
+        assert padding == ("24px" if width > 740 else "0px")
+        assert all(len(v.partition(".")[2]) <= 2 for v in page.locator("#rows td:last-child").all_text_contents())
         assert page.locator("#rows tr").count() == 11
         page.select_option("#goal", "hit")
         run()
-        chances = [float(x.rstrip("%")) for x in page.locator("#rows td:nth-child(3)").all_text_contents()]
+        assert page.inner_text("#objective") == "Missing Minimized"
+        chances = [float(x.rstrip("%")) for x in page.locator("#rows td:nth-child(2)").all_text_contents()]
         assert chances == sorted(chances, reverse=True)
         page.select_option("#goal", "avg")
         page.select_option("#ability", "bs")
@@ -40,38 +63,50 @@ with sync_playwright() as pw:
         run()
         before = page.locator("#rows tr").count()
         page.select_option("#rear", "yes")
-        assert "Battleflow" in run()
+        run()
+        assert "Rear" in page.inner_text("#best")
         assert page.locator("#rows tr").count() > before
         page.fill("#emp", "1")
         page.select_option("#ability", "ps")
-        assert "Correct initial" in run()
+        run()
         rows = page.inner_text("#rows")
-        assert rows.count("Predict hit") == rows.count("Predict miss") == 20
+        assert rows.count("Predict hit") == rows.count("Predict miss") > 20
         page.locator("#rows tr").filter(has_text="Predict miss").first.click()
         assert "Predict miss" in page.inner_text("#best")
-        assert "predict hit instead" in page.inner_text("#comparison")
+        assert "Predict miss" in page.inner_text("#rows .selected")
         page.select_option("#prediction", "hit")
         run()
         assert "Predict miss" not in page.inner_text("#rows")
         page.select_option("#ability", "qt")
-        assert "Animus" in run()
+        run()
+        assert "Animus" in page.inner_text("#best")
         page.select_option("#mode", "check")
         assert page.inner_text("#target") == "Check difficulty"
         assert page.input_value("#checkEmp") == "0"
         assert not page.is_visible("#mightPool") and not page.is_visible("#optional")
         assert not page.locator("#hp:visible,#goal:visible,#ability:visible").count()
         assert page.is_disabled("#ability") and not page.is_visible("#quillLabel")
-        assert "Check success" in run() and "Animus" not in page.inner_text("#stats")
+        run()
+        assert not page.is_visible("#objective")
+        assert not page.is_visible("#outcomes")
+        assert "Animus" not in page.inner_text("#best")
         page.fill("#checkEmp","1")
         run()
         assert page.locator("#rows .d3").count()
         page.fill("#checkEmp","0")
         page.select_option("#mode","round")
-        assert page.inner_text("#target") == "Enemy Defense"
+        assert page.inner_text("#target") == "Enemy Armor"
         assert not page.locator("#hp:visible,#ability:visible,#goal:visible,#optional:visible").count()
         page.fill("#emp","0")
         page.fill("#y","1")
-        assert "Lose 1 HP" in run()
+        run()
+        assert not page.is_visible("#outcomes")
+        assert "Chance of losing HP" in page.inner_text("#roundRisk")
+        for i in (0, 1):
+            page.locator("#rows tr").nth(i).click()
+            success = float(page.locator("#stats .big").first.inner_text().rstrip("%"))
+            risk = float(page.inner_text("#riskValue").rstrip("%"))
+            assert abs(success + risk - 100) < .02
         assert page.locator("#rows tr").count() == 21
         page.select_option("#mode","check")
         run()
@@ -84,6 +119,32 @@ with sync_playwright() as pw:
         page.select_option("#mode", "check")
         run()
         assert page.locator("#rows tr").count() == 10
+        page.select_option("#mode", "combat")
+        page.fill("#y", "1")
+        page.fill("#def", "2")
+        page.fill("#hp", "6")
+        page.fill("#rr", "0")
+        run()
+        assert page.locator("#stats .big").nth(1).inner_text() == "4.00"
+        assert page.locator("#rows tr").first.locator("td").nth(3).inner_text() == "4.00"
+        assert page.locator("#rows tr").first.locator(".dice").all_text_contents() == ["3W","1Y"]
+        assert "directly" in page.inner_text("#status")
+        assert page.locator("#stats .big").all_text_contents()[-2:] == ["0", "0"]
+        assert page.inner_text("#poolTitle") == "Optimal Strategy"
+        assert page.inner_text("#distribution") == "Roll Distribution"
+        labels = ["Success Rate", "Auto-Fail Rate", "Avg Total", "Empowers", "Rerolls"]
+        assert page.locator("#stats small").all_text_contents() == [labels[0], "Average Total", *labels[3:]]
+        assert page.inner_text("#objective") == "Highest Avg"
+        assert "Chance of 0 damage" in page.inner_text("#summary")
+        assert page.get_by_text("Top Configurations", exact=True).is_visible()
+        assert page.locator("th").all_text_contents() == ["Dice Combination", *labels]
+        assert page.locator("#summary strong").all_text_contents() == ["1.84", "2", "40.74%"]
+        page.locator("#rows tr").nth(1).click()
+        assert page.locator("#stats .big").all_text_contents() == page.locator("#rows .selected td:not(:first-child):not(:nth-child(3))").all_text_contents()
+        assert page.locator("#summary strong").last.inner_text() == page.locator("#hist b").first.inner_text()
+        page.fill("#hp", "1")
+        run()
+        assert page.locator("#hist span").all_text_contents() == ["0 HP","1 HP"]
         print(width, "passed")
         page.close()
     browser.close()
