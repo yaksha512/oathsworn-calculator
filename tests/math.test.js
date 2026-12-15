@@ -204,7 +204,6 @@ test("global reliability window covers mixed colors and all Empower budgets", ()
       r: 1,
       b: 1,
       w: 6,
-      optional: true,
       extra,
       def: 4,
       hp: 5,
@@ -232,4 +231,19 @@ test("pre-armor total includes exploding dice and zeroes misses regardless of HP
     near(e.sim(c, o, 100000).raw, 4, 0.05);
   }
   near(e.directCombat({ pool: [0, 0, 1, 1], t: 0 }, options).raw, 5.4, 1e-12);
+});
+test("combat success ties favor capped damage before Empower and reroll costs", () => {
+  const { rankPools } = engine();
+  const rows = [
+    { hit: 0.99, avg: 3, t: 0, net: 0 },
+    { hit: 1, avg: 1, t: 0, net: 0 },
+    { hit: 1, avg: 2, t: 2, net: 0 },
+    { hit: 1, avg: 2, t: 1, net: 1 },
+    { hit: 1, avg: 2, t: 1, net: 0.5 },
+  ];
+  const expected = [...rows].reverse();
+  rankPools(rows, options);
+  assert.deepEqual(rows, expected);
+  rankPools(rows, { ...options, mode: "round" });
+  assert.equal(rows[0].avg, 1);
 });

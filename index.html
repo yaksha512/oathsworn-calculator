@@ -624,7 +624,7 @@
               value="0"
           /></label>
         </div>
-        <small>White dice are chosen automatically (up to 10).</small>
+        <small>Enter available dice. The calculator chooses any subset plus up to 10 white dice.</small>
       </div>
       <details id="advanced">
         <summary>Settings</summary>
@@ -634,12 +634,6 @@
               <option value="5000">Quick · 5,000 per pool</option>
               <option value="20000" selected>Standard · 20,000 per pool</option>
               <option value="80000">High · 80,000 per pool</option>
-            </select></label
-          >
-          <label
-            >Colored Might<select id="optional">
-              <option value="no">Use all colored Might</option>
-              <option value="yes">Allow fewer colored dice</option>
             </select></label
           >
         </div>
@@ -709,7 +703,8 @@
         Armor × remaining HP. Rerolls stop once a break is secured. Quill Throw
         still predicts the full dice total. Maximize damage favors the highest
         chance of dealing at least 1 HP among pools within 3% of the best
-        expected HP loss.
+        expected HP loss. Deal at least 1 hp breaks success-rate ties by higher
+        expected HP loss, then fewer Empowers and fewer average rerolls.
       </p>
       <p>
         Dice only; no card depletion or automatic minimum damage. On a final
@@ -780,9 +775,9 @@
     function configs(o) {
       let m = new Map();
       for (let w = 0; w <= o.w; w++)
-        for (let y = o.optional ? 0 : o.y; y <= o.y; y++)
-          for (let r = o.optional ? 0 : o.r; r <= o.r; r++)
-            for (let b = o.optional ? 0 : o.b; b <= o.b; b++) {
+        for (let y = 0; y <= o.y; y++)
+          for (let r = 0; r <= o.r; r++)
+            for (let b = 0; b <= o.b; b++) {
               if (!w && !y && !r && !b && o.mode !== "combat") continue;
               let budget = o.emp * 3 + o.extra;
               for (let a = 0; a <= w && a <= budget; a++)
@@ -899,6 +894,7 @@
         }
         return (
           score(b, o) - score(a, o) ||
+          (o.mode === "combat" && o.goal === "hit" ? b.avg - a.avg : 0) ||
           a.t - b.t ||
           a.net - b.net ||
           (b.guessChance || 0) - (a.guessChance || 0)
@@ -1115,7 +1111,6 @@
       $("mightPool").hidden = check;
       $("checkHint").hidden = !check;
       $("roundHint").hidden = combat || check;
-      $("optional").closest("label").hidden = !combat;
       $("emp").closest("label").hidden = check;
       $("checkEmp").closest("label").hidden = !check;
       for (const id of ["ability", "goal", "hp"])
@@ -1150,9 +1145,6 @@
         field.value = restored?.get(field.id) ?? field.defaultValue;
       }
       syncAbility();
-    };
-    $("goal").onchange = () => {
-      $("optional").value = $("goal").value === "hit" ? "yes" : "no";
     };
     $("ability").onchange = syncAbility;
     syncAbility();
@@ -1191,9 +1183,6 @@
       }
       for (let id of ["mode", "goal"]) o[id] = $(id).value;
       if (check) o.emp = o.checkEmp;
-      o.optional =
-        o.mode === "round" ||
-        (o.mode === "combat" && $("optional").value === "yes");
       o.ability = o.mode === "combat" ? $("ability").value : "normal";
       o.rear = $("rear").value === "yes";
       o.quill = $("quill").value;

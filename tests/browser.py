@@ -9,7 +9,8 @@ with sync_playwright() as pw:
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(os.getenv("APP_URL", "http://127.0.0.1:3000/"))
-        assert page.input_value("#quality") == "20000" and page.input_value("#optional") == "no"
+        assert page.input_value("#quality") == "20000"
+        assert not page.locator("#optional").count()
         assert not page.locator("#extra,#mod,#policy,#spend").count()
         assert page.locator("#goal option").all_text_contents() == ["Maximize damage", "Deal at least 1 hp"]
         assert page.get_by_label("Enemy Armor").is_visible()
@@ -84,13 +85,11 @@ with sync_playwright() as pw:
         assert all(len(v.partition(".")[2]) <= 2 for v in page.locator("#rows td:last-child").all_text_contents())
         assert page.locator("#rows tr").count() == 11
         page.select_option("#goal", "hit")
-        assert page.input_value("#optional") == "yes"
         run()
         assert page.inner_text("#objective") == "Missing Minimized"
         chances = [float(x.rstrip("%")) for x in page.locator("#rows td:nth-child(2)").all_text_contents()]
         assert chances == sorted(chances, reverse=True)
         page.select_option("#goal", "avg")
-        assert page.input_value("#optional") == "no"
         page.select_option("#ability", "bs")
         assert page.locator("#rows tr").count()
         run()
@@ -125,7 +124,7 @@ with sync_playwright() as pw:
         page.select_option("#mode", "check")
         assert page.inner_text("#target") == "Check difficulty"
         assert page.input_value("#checkEmp") == "0"
-        assert not page.is_visible("#mightPool") and not page.is_visible("#optional")
+        assert not page.is_visible("#mightPool")
         assert not page.locator("#hp:visible,#goal:visible,#ability:visible").count()
         assert page.is_disabled("#ability") and not page.is_visible("#quillLabel")
         run()
@@ -138,7 +137,7 @@ with sync_playwright() as pw:
         page.fill("#checkEmp","0")
         page.select_option("#mode","round")
         assert page.inner_text("#target") == "Enemy Armor"
-        assert not page.locator("#hp:visible,#ability:visible,#goal:visible,#optional:visible").count()
+        assert not page.locator("#hp:visible,#ability:visible,#goal:visible").count()
         page.fill("#emp","0")
         page.fill("#y","1")
         run()
@@ -192,10 +191,12 @@ with sync_playwright() as pw:
         page.select_option("#rear", "no")
         assert page.inner_text("#rear option:checked") == "Front or Side"
         page.select_option("#rear", "yes")
-        run()
+        for color in ("y", "r", "b"):
+            page.fill("#" + color, "2")
         for goal, badge in (("avg", "Highest Avg"), ("hit", "Missing Minimized")):
             page.select_option("#goal", goal)
             run()
+            assert page.locator("#best .dice").all_text_contents() == (["3B"] if goal == "avg" else ["2B"])
             page.locator("#rows tr").nth(1).click()
             assert page.is_visible("#objective") and page.inner_text("#objective") == badge
             assert page.locator("#stats small").nth(1).inner_text() == "Auto-Fail Rate"
