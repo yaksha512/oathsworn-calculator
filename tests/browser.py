@@ -56,11 +56,28 @@ with sync_playwright() as pw:
         page.select_option("#ability", "qt")
         assert "Animus" in run()
         page.select_option("#mode", "check")
-        assert page.inner_text("#target") == "Target sum"
+        assert page.inner_text("#target") == "Check difficulty"
+        assert page.input_value("#checkEmp") == "0"
+        assert not page.is_visible("#mightPool") and not page.is_visible("#optional")
         assert not page.locator("#hp:visible,#goal:visible,#ability:visible").count()
         assert page.is_disabled("#ability") and not page.is_visible("#quillLabel")
         assert "Check success" in run() and "Animus" not in page.inner_text("#stats")
+        page.fill("#checkEmp","1")
+        run()
+        assert page.locator("#rows .d3").count()
+        page.fill("#checkEmp","0")
+        page.select_option("#mode","round")
+        assert page.inner_text("#target") == "Enemy Defense"
+        assert not page.locator("#hp:visible,#ability:visible,#goal:visible,#optional:visible").count()
+        page.fill("#emp","0")
+        page.fill("#y","1")
+        assert "Lose 1 HP" in run()
+        assert page.locator("#rows tr").count() == 21
+        page.select_option("#mode","check")
+        run()
+        assert not page.locator("#rows .d1").count()
         page.select_option("#mode", "combat")
+        page.fill("#y","0")
         page.select_option("#ability", "normal")
         page.fill("#emp", "0")
         assert run() == standard

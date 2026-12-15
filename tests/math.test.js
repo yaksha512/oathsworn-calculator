@@ -118,3 +118,20 @@ test("Quill timing, misses, redraw and Empower interaction", () => {
   assert.equal(exact(empowered, o, [0, 0, 0]).animus, 5);
   assert.equal(exact(empowered, { ...o, quill: "all" }, [0, 0, 0]).animus, 4);
 });
+
+test("story round stops at Defense and counts repeated rerolls even on failure", () => {
+  const round = { mode: "round", goal: "avg", def: 3, rr: 2 };
+  const pass = exact(empowered, round, [0, 0, 0, 2]);
+  assert.deepEqual([pass.hit, pass.net, pass.hist], [1, 2, [0, 1]]);
+  const fail = exact(empowered, round, [0, 0, 0, 0]);
+  assert.deepEqual(
+    [fail.miss, fail.net, fail.emp, fail.hist],
+    [1, 2, 1, [1, 0]],
+  );
+  assert.equal(exact(empowered, round, [0, 2]).net, 0);
+});
+test("check counts difficulty multiples and ignores blanks from criticals", () => {
+  const pool = { pool: [2, 0, 0, 0], t: 0 };
+  const result = exact(pool, { mode: "check", def: 2 }, [0, 5, 5, 0]);
+  assert.deepEqual([result.hit, result.avg, result.miss], [1, 2, 0]);
+});
