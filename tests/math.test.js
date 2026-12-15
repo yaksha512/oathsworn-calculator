@@ -204,7 +204,6 @@ test("global reliability window covers mixed colors and all Empower budgets", ()
       r: 1,
       b: 1,
       w: 6,
-      optional: true,
       extra,
       def: 4,
       hp: 5,
