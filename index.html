@@ -246,10 +246,7 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 12px;
       }
-      .story,
-      .story .numbers {
-        display: contents;
-      }
+
       #setup {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -258,7 +255,7 @@
       #setup .grid {
         display: contents;
       }
-      #setup:not(.story) .actions label:has(select) {
+      #setup .actions label:has(select) {
         grid-column: 1/-1;
       }
       main {
@@ -293,7 +290,8 @@
         <label
           >Mode<select id="mode">
             <option value="combat">Combat</option>
-            <option value="check">Story check</option>
+            <option value="check">Story / Might Check</option>
+            <option value="round">Round of Combat (Story)</option>
           </select></label
         >
         <label
@@ -337,7 +335,12 @@
           ><input id="def" type="number" min="1" max="100" value="5"
         /></label>
         <label
-          >Enemy Remaining HP<input id="hp" type="number" min="1" max="100" value="3"
+          >Enemy Remaining HP<input
+            id="hp"
+            type="number"
+            min="1"
+            max="100"
+            value="3"
         /></label>
         <label
           >Redraw tokens<input id="rr" type="number" min="0" max="10" value="1"
@@ -350,22 +353,43 @@
             max="10"
             value="1"
         /></label>
+        <label hidden
+          >Empower ×3 tokens<input
+            id="checkEmp"
+            type="number"
+            min="0"
+            max="10"
+            value="0"
+        /></label>
       </div>
     </section>
     <section class="panel">
-      <h2>Might pool</h2>
-      <div class="grid numbers pool">
-        <label
-          >Yellow Might<input id="y" type="number" min="0" max="10" value="0"
-        /></label>
-        <label
-          >Red Might<input id="r" type="number" min="0" max="10" value="0"
-        /></label>
-        <label
-          >Black Might<input id="b" type="number" min="0" max="10" value="0"
-        /></label>
+      <p id="checkHint" hidden>
+        Start with up to 10 white dice. Leave Empower at 0 unless the story
+        calls for a Might Check.
+      </p>
+      <p id="roundHint" hidden>
+        Roll once per Oathsworn. Any subset of colored Might is allowed. Meet
+        Enemy Defense without an automatic miss or lose 1 HP. No special or item
+        abilities.
+      </p>
+      <div id="mightPool">
+        <h2>Might pool</h2>
+        <div class="grid numbers pool">
+          <label
+            >Yellow Might<input id="y" type="number" min="0" max="10" value="0"
+          /></label>
+          <label
+            >Red Might<input id="r" type="number" min="0" max="10" value="0"
+          /></label>
+          <label
+            >Black Might<input id="b" type="number" min="0" max="10" value="0"
+          /></label>
+        </div>
+        <small style="display: block; margin-top: 10px"
+          >White dice are chosen automatically (up to 10).</small
+        >
       </div>
-      <small style="display:block;margin-top:10px">White dice are chosen automatically (up to 10).</small>
       <details id="advanced">
         <summary>Simulation settings</summary>
         <div class="grid">
@@ -415,7 +439,7 @@
                 <th><span id="average">AVG DAMAGE</span></th>
                 <th>AVG HP</th>
                 <th>BREAK</th>
-                <th>NET REROLLS</th>
+                <th>REDRAWS</th>
               </tr>
             </thead>
             <tbody id="rows"></tbody>
@@ -440,8 +464,10 @@
         The strategy prioritizes rescuing automatic misses, then rerolls blank
         or low noncritical results to pursue the selected objective. It is a
         heuristic, not an exhaustive optimal reroll solver. Combat misses refund
-        spent tokens; story checks do not model refunds. Average HP is uncapped;
-        the break target and histogram show the chance of reaching remaining HP.
+        spent tokens; story modes show tokens spent without assuming refunds. A
+        die can be rerolled repeatedly after resolving criticals. Empower
+        applies only before the initial roll. Average HP is uncapped; the break
+        target and histogram show the chance of reaching remaining HP.
       </p>
       <p>
         Dice only; no card depletion or automatic minimum damage. On a final
@@ -506,7 +532,7 @@
         for (let y = o.optional ? 0 : o.y; y <= o.y; y++)
           for (let r = o.optional ? 0 : o.r; r <= o.r; r++)
             for (let b = o.optional ? 0 : o.b; b <= o.b; b++) {
-              if (!w && !y && !r && !b && o.mode === "check") continue;
+              if (!w && !y && !r && !b && o.mode !== "combat") continue;
               let budget = o.emp * 3 + o.extra;
               for (let a = 0; a <= w && a <= budget; a++)
                 for (let d = 0; d <= y + a && a + d <= budget; d++)
@@ -537,7 +563,7 @@
         correct = 0,
         freeUsed = 0,
         draws = new Map(),
-        hist = Array(o.mode === "check" ? 2 : Math.min(o.hp, 12) + 1).fill(0);
+        hist = Array(o.mode !== "combat" ? 2 : Math.min(o.hp, 12) + 1).fill(0);
       let types = c.pool.flatMap((n, i) => Array(n).fill(i));
       for (let j = 0; j < n; j++) {
         let arr = [];
@@ -557,7 +583,7 @@
           let z = blanks(),
             total = sum() + o.mod + bonus;
           const met =
-            (o.mode === "check" || o.goal === "hit") && total >= o.def;
+            (o.mode !== "combat" || o.goal === "hit") && total >= o.def;
           if (z < 2 && (met || (o.policy === "conserve" && total >= o.def)))
             break;
           let candidates = arr.filter(
@@ -598,11 +624,11 @@
         raw += total;
         hps += hp;
         if (!fail && hp >= o.hp) kill++;
-        if (!fail || o.mode === "check") {
+        if (!fail || o.mode !== "combat") {
           net += paid;
           emp += c.t;
         }
-        hist[o.mode === "check" ? +success : Math.min(hp, hist.length - 1)]++;
+        hist[o.mode !== "combat" ? +success : Math.min(hp, hist.length - 1)]++;
       }
       let guess = 0,
         guessHits = 0;
@@ -644,7 +670,7 @@
           )
           .join("") || "<span>0 dice</span>";
     function score(c, o) {
-      return o.mode === "check" || o.goal === "hit" ? c.hit : c.avg;
+      return o.mode !== "combat" || o.goal === "hit" ? c.hit : c.avg;
     }
     function predictionText(c, o) {
       return o.ability === "ps"
@@ -668,7 +694,16 @@
         dice(c.pool) +
         `<p>${predictionText(c, o)}</p><p>Base pool: ${dice(c.base)} · ${c.t} Empowered ×3 token(s), ${c.cost} color upgrades</p>`;
       $("stats").innerHTML = [
-        [o.mode === "check" ? "Check success" : "Chance of ≥1 HP", pct(c.hit)],
+        [
+          o.mode === "round"
+            ? "Avoid HP loss"
+            : o.mode === "check"
+              ? "Check success"
+              : "Chance of ≥1 HP",
+          pct(c.hit),
+        ],
+        ...(o.mode === "round" ? [["Lose 1 HP", pct(1 - c.hit)]] : []),
+        ...(o.mode === "check" ? [["Average successes", num(c.avg)]] : []),
         ...(o.mode === "combat"
           ? [
               ["Hit (including zero HP)", pct(1 - c.miss)],
@@ -676,20 +711,26 @@
             ]
           : []),
         ["Automatic miss", pct(c.miss)],
-        [o.mode === "check" ? "Average sum" : "Average damage", num(c.raw)],
-        ...(o.mode === "check"
+        [o.mode !== "combat" ? "Average sum" : "Average damage", num(c.raw)],
+        ...(o.mode !== "combat"
           ? []
           : [
-              ["Expected HP loss", o.mode === "check" ? "—" : num(c.avg)],
+              ["Expected HP loss", o.mode !== "combat" ? "—" : num(c.avg)],
               [
                 o.ability === "bs"
                   ? "Break · Battleflow one card twice"
                   : "Break location",
-                o.mode === "check" ? "—" : pct(c.kill),
+                o.mode !== "combat" ? "—" : pct(c.kill),
               ],
             ]),
-        ["Net Empower spent", num(c.emp)],
-        ["Net rerolls spent", num(c.net)],
+        [
+          o.mode === "combat" ? "Net Empower spent" : "Empower spent",
+          num(c.emp),
+        ],
+        [
+          o.mode === "combat" ? "Net rerolls spent" : "Redraws spent",
+          num(c.net),
+        ],
         ...(o.ability === "ps"
           ? [
               ["Correct initial prediction", pct(c.correct)],
@@ -710,17 +751,28 @@
       $("hist").innerHTML = c.hist
         .map(
           (p, i) =>
-            `<div class="hist"><span>${o.mode === "check" ? ["Fail", "Pass"][i] : i === c.hist.length - 1 ? i + "+ HP" : i + " HP"}</span><div class="bar"><i style="width:${100 * p}%"></i></div><b>${pct(p)}</b></div>`,
+            `<div class="hist"><span>${o.mode !== "combat" ? ["Fail", "Pass"][i] : i === c.hist.length - 1 ? i + "+ HP" : i + " HP"}</span><div class="bar"><i style="width:${100 * p}%"></i></div><b>${pct(p)}</b></div>`,
         )
         .join("");
     }
     function syncAbility() {
       let combat = $("mode").value === "combat";
       $("setup").classList.toggle("story", !combat);
-      $("target").textContent = combat ? "Enemy Defense" : "Target sum";
+      const check = $("mode").value === "check";
+      $("target").textContent = check ? "Check difficulty" : "Enemy Defense";
+      $("mightPool").hidden = check;
+      $("checkHint").hidden = !check;
+      $("roundHint").hidden = combat || check;
+      $("optional").closest("label").hidden = !combat;
+      $("emp").closest("label").hidden = check;
+      $("checkEmp").closest("label").hidden = !check;
       for (const id of ["ability", "goal", "hp"])
         $(id).closest("label").hidden = !combat;
-      $("distribution").textContent = combat ? "HP loss" : "Check outcomes";
+      $("distribution").textContent = combat
+        ? "HP loss"
+        : check
+          ? "Check outcomes"
+          : "Round outcomes";
       $("success").textContent = combat ? "HP HIT" : "SUCCESS";
       $("average").textContent = combat ? "AVG DAMAGE" : "AVG SUM";
       $("results").classList.toggle("check", !combat);
@@ -738,15 +790,23 @@
       $("results").hidden = true;
     });
     $("run").onclick = async () => {
-      let o = { w: 10, mod: 0, extra: 0, spend: "all", policy: "aggressive", hp: 1 };
+      const check = $("mode").value === "check";
+      let o = {
+        y: 0,
+        r: 0,
+        b: 0,
+        w: 10,
+        mod: 0,
+        extra: 0,
+        spend: "all",
+        policy: "aggressive",
+        hp: 1,
+      };
       for (let id of [
         "def",
         ...($("mode").value === "combat" ? ["hp"] : []),
         "rr",
-        "emp",
-        "y",
-        "r",
-        "b",
+        ...(check ? ["checkEmp"] : ["emp", "y", "r", "b"]),
         "quality",
       ]) {
         let el = $(id);
@@ -758,7 +818,10 @@
         }
       }
       for (let id of ["mode", "goal"]) o[id] = $(id).value;
-      o.optional = $("optional").value === "yes";
+      if (check) o.emp = o.checkEmp;
+      o.optional =
+        o.mode === "round" ||
+        (o.mode === "combat" && $("optional").value === "yes");
       o.ability = o.mode === "combat" ? $("ability").value : "normal";
       o.rear = $("rear").value === "yes";
       o.quill = $("quill").value;
@@ -827,7 +890,7 @@
       $("rows").innerHTML = final
         .map(
           (c, i) =>
-            `<tr data-i="${i}" style="cursor:pointer"><td>${dice(c.pool)}${predictionText(c, o) ? `<div><small>${predictionText(c, o)}</small></div>` : ""}</td><td>${c.t}</td><td>${pct(c.hit)}</td><td>${pct(c.miss)}</td><td>${num(c.raw)}</td><td>${o.mode === "check" ? "—" : num(c.avg)}</td><td>${o.mode === "check" ? "—" : pct(c.kill)}</td><td>${num(c.net)}</td></tr>`,
+            `<tr data-i="${i}" style="cursor:pointer"><td>${dice(c.pool)}${predictionText(c, o) ? `<div><small>${predictionText(c, o)}</small></div>` : ""}</td><td>${c.t}</td><td>${pct(c.hit)}</td><td>${pct(c.miss)}</td><td>${num(c.raw)}</td><td>${o.mode !== "combat" ? "—" : num(c.avg)}</td><td>${o.mode !== "combat" ? "—" : pct(c.kill)}</td><td>${num(c.net)}</td></tr>`,
         )
         .join("");
       for (let tr of $("rows").rows)
