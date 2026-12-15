@@ -523,7 +523,7 @@
           >Attack ability<select id="ability">
             <option value="normal">Standard attack</option>
             <option value="ps">Avi · Prescient Strike</option>
-            <option value="bs">Avi · Backstab</option>
+            <option value="bs">Avi · Backstab (Rear)</option>
             <option value="qt">Avi · Quill Throw</option>
           </select></label
         >
@@ -531,12 +531,6 @@
           >Optimize for<select id="goal">
             <option value="avg">Maximize damage</option>
             <option value="hit">Deal at least 1 hp</option>
-          </select></label
-        >
-        <label id="rearLabel" hidden
-          >Attack position<select id="rear">
-            <option value="no">Front or Side</option>
-            <option value="yes">Rear · Empowered ×5</option>
           </select></label
         >
         <label id="quillLabel" hidden
@@ -705,7 +699,8 @@
         zero HP and gives no refund.
       </p>
       <p>
-        Backstab grants up to five extra upgrades from the rear. Breaking a
+        Backstab (Rear) automatically applies Empowered ×5. For attacks from
+        the front or side, use Standard attack to calculate damage. Breaking a
         location lets you Battleflow one card twice, regardless of position.
       </p>
       <p>
@@ -1026,9 +1021,7 @@
         : o.ability === "qt"
           ? `Predict ${c.guess} drawn damage · ${num(c.animus)} Animus`
           : o.ability === "bs"
-            ? o.rear
-              ? "Rear · Empowered ×5"
-              : "No rear bonus"
+            ? "Rear · Empowered ×5"
             : "";
     }
     const metrics = [
@@ -1111,7 +1104,6 @@
         $(id).closest("label").hidden = !combat;
       $("outcomes").hidden = !combat;
       $("ability").disabled = !combat;
-      $("rearLabel").hidden = !combat || $("ability").value !== "bs";
       $("quillLabel").hidden = !combat || $("ability").value !== "qt";
     }
     const numbers = document.querySelectorAll('main input[type="number"]');
@@ -1176,10 +1168,9 @@
       for (let id of ["mode", "goal"]) o[id] = $(id).value;
       if (check) o.emp = o.checkEmp;
       o.ability = o.mode === "combat" ? $("ability").value : "normal";
-      o.rear = $("rear").value === "yes";
       o.quill = $("quill").value;
       $("results").hidden = true;
-      if (o.ability === "bs" && o.rear) o.extra += 5;
+      if (o.ability === "bs") o.extra += 5;
       let cs = configs(o);
       if (o.ability === "ps") {
         cs = cs.flatMap((c) => ["hit", "miss"].map((pred) => ({ ...c, pred })));

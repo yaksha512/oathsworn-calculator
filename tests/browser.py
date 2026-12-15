@@ -90,13 +90,13 @@ with sync_playwright() as pw:
         assert chances == sorted(chances, reverse=True)
         page.select_option("#goal", "avg")
         page.select_option("#ability", "bs")
-        assert page.locator("#rows tr").count()
+        assert not page.locator("#rear, #rearLabel").count()
         run()
-        before = page.locator("#rows tr").count()
-        page.select_option("#rear", "yes")
-        run()
-        assert "Rear" in page.inner_text("#best")
-        assert page.locator("#rows tr").count() > before
+        assert "Rear · Empowered ×5" in page.inner_text("#best")
+        assert page.locator("#rows tr").count() > 11
+        page.select_option("#ability", "normal")
+        assert run() == standard
+        assert page.locator("#rows tr").count() == 11
         page.fill("#emp", "1")
         page.select_option("#ability", "ps")
         run()
@@ -196,10 +196,7 @@ with sync_playwright() as pw:
         assert page.locator("#hist span").all_text_contents() == ["0 HP","1 HP"]
         page.fill("#hp", "6")
         page.select_option("#ability", "bs")
-        assert page.inner_text("#ability option:checked") == "Avi · Backstab"
-        page.select_option("#rear", "no")
-        assert page.inner_text("#rear option:checked") == "Front or Side"
-        page.select_option("#rear", "yes")
+        assert page.inner_text("#ability option:checked") == "Avi · Backstab (Rear)"
         for color in ("y", "r", "b"):
             page.fill("#" + color, "2")
         for goal, badge in (("avg", "Highest Avg"), ("hit", "Missing Minimized")):
