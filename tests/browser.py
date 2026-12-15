@@ -25,11 +25,15 @@ with sync_playwright() as pw:
             assert not errors, errors
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             assert abs(sum(float(x[:-1]) for x in page.locator("#hist b").all_text_contents()) - 100) < .1
+            assert page.locator(".scroll").evaluate("el => el.scrollWidth <= el.clientWidth")
+            assert page.locator("#rows tr").first.evaluate("el => getComputedStyle(el).display") == ("grid" if width <= 740 else "table-row")
             return page.inner_text("#stats")
 
         assert not page.is_visible("#predictionLabel")
         page.fill("#emp", "0")
+        assert page.inner_text("#mightPool h2") == "Dice Pool"
         standard = run()
+        assert all(len(v.partition(".")[2]) <= 2 for v in page.locator("#rows td:last-child").all_text_contents())
         assert page.locator("#rows tr").count() == 11
         page.select_option("#goal", "hit")
         run()
@@ -99,6 +103,7 @@ with sync_playwright() as pw:
         assert page.locator("#rows tr").first.locator("td").nth(3).inner_text() == "4.000"
         assert page.locator("#rows tr").first.locator(".dice").all_text_contents() == ["3W","1Y"]
         assert "directly" in page.inner_text("#status")
+        assert page.locator("#stats .big").all_text_contents()[-2:] == ["0", "0"]
         assert page.inner_text("#poolTitle") == "Optimal Strategy"
         assert page.inner_text("#distribution") == "Damage distribution"
         labels = ["Success Rate", "Auto-Fail Rate", "Avg Total", "Empowers", "Rerolls"]
