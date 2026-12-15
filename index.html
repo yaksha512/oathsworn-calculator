@@ -1077,7 +1077,7 @@
         // Prediction accuracy is measured before any free or paid rerolls.
         const initial = c.pred === "miss" ? c.correct : 1 - c.correct;
         $("missRates").textContent =
-          `Initial miss chance ${pct(initial)} · After rerolls ${pct(c.miss)}`;
+          `Initial miss chance ${pct(initial)} · After reroll(s) ${pct(c.miss)}`;
       }
       $("stats").dataset.mode = o.mode;
       $("stats").innerHTML = values(c, o)
@@ -1150,6 +1150,9 @@
         field.value = restored?.get(field.id) ?? field.defaultValue;
       }
       syncAbility();
+    };
+    $("goal").onchange = () => {
+      $("optional").value = $("goal").value === "hit" ? "yes" : "no";
     };
     $("ability").onchange = syncAbility;
     syncAbility();

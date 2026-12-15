@@ -84,11 +84,13 @@ with sync_playwright() as pw:
         assert all(len(v.partition(".")[2]) <= 2 for v in page.locator("#rows td:last-child").all_text_contents())
         assert page.locator("#rows tr").count() == 11
         page.select_option("#goal", "hit")
+        assert page.input_value("#optional") == "yes"
         run()
         assert page.inner_text("#objective") == "Missing Minimized"
         chances = [float(x.rstrip("%")) for x in page.locator("#rows td:nth-child(2)").all_text_contents()]
         assert chances == sorted(chances, reverse=True)
         page.select_option("#goal", "avg")
+        assert page.input_value("#optional") == "no"
         page.select_option("#ability", "bs")
         assert page.locator("#rows tr").count()
         run()
@@ -107,7 +109,7 @@ with sync_playwright() as pw:
         assert "Predict miss" in page.inner_text("#rows .selected")
         rates = page.inner_text("#missRates")
         assert rates.startswith("Initial miss chance ")
-        assert rates.endswith("After rerolls " + page.locator("#stats .big").nth(1).inner_text())
+        assert rates.endswith("After reroll(s) " + page.locator("#stats .big").nth(1).inner_text())
         assert float(rates.split()[3].rstrip("%")) > float(rates.split()[-1].rstrip("%"))
         page.select_option("#prediction", "hit")
         page.fill("#rr", "0")
