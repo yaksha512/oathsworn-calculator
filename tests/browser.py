@@ -170,6 +170,19 @@ with sync_playwright() as pw:
         page.fill("#hp", "1")
         run()
         assert page.locator("#hist span").all_text_contents() == ["0 HP","1 HP"]
+        page.fill("#hp", "6")
+        page.select_option("#ability", "bs")
+        assert page.inner_text("#ability option:checked") == "Avi · Backstab"
+        page.select_option("#rear", "no")
+        assert page.inner_text("#rear option:checked") == "Front or Side"
+        page.select_option("#rear", "yes")
+        run()
+        assert "3 pools share" in page.inner_text("#tieNote")
+        page.locator("#rows tr").nth(1).click()
+        assert not page.is_visible("#tieNote")
+        page.select_option("#goal","hit")
+        run()
+        assert "tie for first" in page.inner_text("#tieNote")
         print(width, "passed")
         page.close()
     browser.close()

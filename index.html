@@ -511,7 +511,7 @@
           >Attack ability<select id="ability">
             <option value="normal">Standard attack</option>
             <option value="ps">Avi — Prescient Strike</option>
-            <option value="bs">Avi — Backstab</option>
+            <option value="bs">Avi · Backstab</option>
             <option value="qt">Avi — Quill Throw</option>
           </select></label
         >
@@ -523,7 +523,7 @@
         >
         <label id="rearLabel" hidden
           >Attack position<select id="rear">
-            <option value="no">Front or side</option>
+            <option value="no">Front or Side</option>
             <option value="yes">Rear · Empowered ×5</option>
           </select></label
         >
@@ -643,6 +643,7 @@
         </div>
         <div id="best"></div>
         <div class="grid" id="stats"></div>
+        <small id="tieNote" hidden style="margin-top: 10px; display: block"></small>
         <div id="roundRisk" hidden>Chance of losing HP: <strong id="riskValue"></strong></div>
       </div>
       <div class="panel" id="outcomes">
@@ -1052,6 +1053,23 @@
         (prediction ? `<div><small>${prediction}</small></div>` : "")
       );
     }
+    // Never infer ties from rounded percentages or sampled outcomes.
+    function tieNote(rows, o, direct) {
+      if (!direct || rows.length < 2) return "";
+      const best = rows[0];
+      const sameChance = rows.filter(c => c.hit === best.hit && c.t === best.t);
+      const tied = o.goal === "avg"
+        ? sameChance.filter(c => c.avg === best.avg)
+        : sameChance;
+      if (tied.length > 1) {
+        return o.goal === "avg"
+          ? `${tied.length} pools tie for first on success rate and expected HP damage.`
+          : `${tied.length} pools tie for first on success rate.`;
+      }
+      const similar = sameChance.filter(c => c.raw === best.raw);
+      if (similar.length < 2) return "";
+      return `${similar.length} pools share the same success rate and average total. This one ranks first on expected damage after armor and the HP cap.`;
+    }
     function show(c, o, ranked) {
       $("poolTitle").textContent =
         c === ranked[0] ? "Optimal Strategy" : "Selected Strategy";
@@ -1059,6 +1077,7 @@
       $("objective").textContent =
         o.goal === "avg" ? "Highest Avg" : "Missing Minimized";
       $("best").innerHTML = combination(c, o);
+      $("tieNote").hidden = c !== ranked[0] || !$("tieNote").textContent;
       $("stats").innerHTML = values(c, o)
         .map(
           (v, i) =>
@@ -1241,6 +1260,7 @@
               .join("")}</tr>`,
         )
         .join("");
+      $("tieNote").textContent = tieNote(final, o, direct);
       show(final[0], o, final);
       for (const tr of $("rows").rows) {
         tr.onclick = () => {
