@@ -298,7 +298,27 @@
     #summary span {
       white-space: nowrap;
     }
+    .strategy-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-bottom: 12px;
+    }
+    .strategy-heading h2 {
+      margin: 0;
+    }
+    #objective {
+      color: var(--accent);
+      background: #e7c58412;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 12px;
+      font-weight: 600;
+    }
     #stats {
+      margin-top: 18px;
       grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
     }
     #rows tr:focus-visible {
@@ -306,9 +326,47 @@
       outline-offset: -2px;
     }
     @media (max-width: 740px) {
+      #results .panel {
+        padding: 11px 12px;
+        margin: 9px 0;
+      }
+      #results h2 {
+        font-size: 17px;
+        margin-bottom: 7px;
+      }
+      #results .strategy-heading h2 {
+        margin: 0;
+      }
+      .strategy-heading {
+        margin-bottom: 5px;
+      }
+      #objective {
+        font-size: 11px;
+        padding: 3px 6px;
+      }
+      #results .dice {
+        padding: 3px 7px;
+        margin: 1px 3px 1px 0;
+        font-size: 13px;
+      }
+      #results p {
+        font-size: 12px;
+        margin: 5px 0 9px;
+        line-height: 1.35;
+      }
+      .hist {
+        margin: 4px 0;
+        font-size: 13px;
+      }
+      #summary {
+        margin-top: 8px;
+        gap: 3px 12px;
+        font-size: 12px;
+      }
       #stats {
+        margin-top: 6px;
         grid-template-columns: repeat(6, minmax(0, 1fr));
-        gap: 12px 4px;
+        gap: 5px 4px;
         text-align: center;
       }
       #stats > div {
@@ -316,8 +374,6 @@
       }
       #stats > div:nth-last-child(-n + 2) {
         grid-column: span 3;
-        border-top: 1px solid var(--line);
-        padding-top: 10px;
       }
       #stats small {
         font-size: clamp(11px, 3vw, 13px);
@@ -339,12 +395,12 @@
       #rows tr {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 10px 4px;
+        gap: 4px;
         background: var(--bg);
         border: 1px solid var(--line);
         border-radius: 12px;
-        padding: 12px 8px;
-        margin-bottom: 10px;
+        padding: 7px 9px;
+        margin-bottom: 6px;
       }
       #rows tr.selected {
         border-color: var(--accent);
@@ -368,15 +424,13 @@
         color: var(--muted);
         font-size: 11px;
         font-weight: 400;
-        margin-bottom: 3px;
+        margin-bottom: 0;
       }
       #rows td:nth-child(n + 5) {
         grid-row: 3;
         grid-column: 1 / -1;
         width: 50%;
-        border-top: 1px solid var(--line);
-        padding-top: 8px;
-        font-size: 13px;
+        font-size: 12px;
       }
       #rows td:last-child {
         justify-self: end;
@@ -514,17 +568,20 @@
     </section>
     <section id="results" hidden>
       <div class="panel">
-        <h2 id="poolTitle">Optimal Strategy</h2>
+        <div class="strategy-heading">
+          <h2 id="poolTitle">Optimal Strategy</h2>
+          <span id="objective"></span>
+        </div>
         <div id="best"></div>
-        <div class="grid" id="stats" style="margin-top: 18px"></div>
+        <div class="grid" id="stats"></div>
       </div>
       <div class="panel">
-        <h2><span id="distribution">Damage distribution</span></h2>
+        <h2><span id="distribution">Roll Distribution</span></h2>
         <div id="hist"></div>
         <div id="summary"></div>
       </div>
       <div class="panel">
-        <h2>Detailed Results</h2>
+        <h2>Top Configurations</h2>
         <p>
           Select a dice combination for its detailed distribution. Simulated
           results can vary in close rankings.
@@ -928,11 +985,14 @@
     function show(c, o, ranked) {
       $("poolTitle").textContent =
         c === ranked[0] ? "Optimal Strategy" : "Selected Strategy";
+      $("objective").hidden = c !== ranked[0] || o.mode !== "combat";
+      $("objective").textContent =
+        o.goal === "avg" ? "Highest Avg" : "Missing Minimized";
       $("best").innerHTML = combination(c, o);
       $("stats").innerHTML = values(c, o)
         .map(
           (v, i) =>
-            `<div><small>${metrics[i]}</small><div class="big">${v}</div></div>`,
+            `<div><small>${i === 2 ? "Average Total" : metrics[i]}</small><div class="big">${v}</div></div>`,
         )
         .join("");
       const summary =
@@ -940,11 +1000,11 @@
           ? [
               ["Expected Damage", c.avg.toFixed(2)],
               ["Armor", o.def],
-              ["Chance of 0 dmg", pct(c.hist[0])],
+              ["Chance of 0 damage", pct(c.hist[0])],
             ]
           : o.mode === "round"
             ? [["Lose 1 HP", pct(c.hist[0])]]
-            : [["Average successes", num(c.avg)]];
+            : [["Average successes", c.avg.toFixed(2)]];
       $("summary").innerHTML = summary
         .map(
           ([name, value]) => `<span>${name}: <strong>${value}</strong></span>`,
@@ -971,7 +1031,7 @@
       for (const id of ["ability", "goal", "hp"])
         $(id).closest("label").hidden = !combat;
       $("distribution").textContent = combat
-        ? "Damage distribution"
+        ? "Roll Distribution"
         : check
           ? "Check outcomes"
           : "Round outcomes";

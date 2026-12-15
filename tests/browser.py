@@ -36,6 +36,7 @@ with sync_playwright() as pw:
         if width <= 740:
             stats = page.locator("#stats > div")
             empower, reroll = [stats.nth(i).bounding_box() for i in (3, 4)]
+            assert stats.nth(3).evaluate("el => getComputedStyle(el).borderTopWidth") == "0px"
             assert empower["y"] == reroll["y"] > stats.nth(2).bounding_box()["y"]
             assert reroll["x"] >= empower["x"] + empower["width"]
         padding = page.locator("#rows td:last-child").first.evaluate("el => getComputedStyle(el).paddingRight")
@@ -44,6 +45,7 @@ with sync_playwright() as pw:
         assert page.locator("#rows tr").count() == 11
         page.select_option("#goal", "hit")
         run()
+        assert page.inner_text("#objective") == "Missing Minimized"
         chances = [float(x.rstrip("%")) for x in page.locator("#rows td:nth-child(2)").all_text_contents()]
         assert chances == sorted(chances, reverse=True)
         page.select_option("#goal", "avg")
@@ -76,6 +78,8 @@ with sync_playwright() as pw:
         assert not page.locator("#hp:visible,#goal:visible,#ability:visible").count()
         assert page.is_disabled("#ability") and not page.is_visible("#quillLabel")
         run()
+        assert not page.is_visible("#objective")
+        assert len(page.inner_text("#summary strong").split(".")[1]) == 2
         assert "Average successes" in page.inner_text("#summary") and "Animus" not in page.inner_text("#best")
         page.fill("#checkEmp","1")
         run()
@@ -112,9 +116,12 @@ with sync_playwright() as pw:
         assert "directly" in page.inner_text("#status")
         assert page.locator("#stats .big").all_text_contents()[-2:] == ["0", "0"]
         assert page.inner_text("#poolTitle") == "Optimal Strategy"
-        assert page.inner_text("#distribution") == "Damage distribution"
+        assert page.inner_text("#distribution") == "Roll Distribution"
         labels = ["Success Rate", "Auto-Fail Rate", "Avg Total", "Empowers", "Rerolls"]
-        assert page.locator("#stats small").all_text_contents() == labels
+        assert page.locator("#stats small").all_text_contents() == [*labels[:2], "Average Total", *labels[3:]]
+        assert page.inner_text("#objective") == "Highest Avg"
+        assert "Chance of 0 damage" in page.inner_text("#summary")
+        assert page.get_by_text("Top Configurations", exact=True).is_visible()
         assert page.locator("th").all_text_contents() == ["Dice Combination", *labels]
         assert page.locator("#summary strong").all_text_contents() == ["1.84", "2", "40.74%"]
         page.locator("#rows tr").nth(1).click()
