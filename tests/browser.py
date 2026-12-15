@@ -24,14 +24,15 @@ with sync_playwright() as pw:
             page.wait_for_selector("#results:visible")
             assert not errors, errors
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-            if page.input_value("#mode") != "check":
+            if page.input_value("#mode") == "combat":
                 assert page.is_visible("#outcomes")
                 assert abs(sum(float(x[:-1]) for x in page.locator("#hist b").all_text_contents()) - 100) < .1
             assert page.locator(".scroll").evaluate("el => el.scrollWidth <= el.clientWidth")
             assert page.locator("#rows tr").first.evaluate("el => getComputedStyle(el).display") == ("grid" if width <= 740 else "table-row")
             if page.input_value("#mode") != "combat":
-                assert page.locator("#stats small").all_text_contents() == ["Success Rate", "Auto-Fail Rate", "Empowers", "Rerolls"]
+                assert page.locator("#stats small").all_text_contents() == ["Success Rate", "Empowers", "Rerolls"]
                 assert page.locator("#rows tr").first.locator("td").count() == 6
+            assert page.is_visible("#roundRisk") == (page.input_value("#mode") == "round")
             return page.inner_text("#stats")
 
         assert not page.is_visible("#predictionLabel")
@@ -43,9 +44,9 @@ with sync_playwright() as pw:
         standard = run()
         if width <= 740:
             stats = page.locator("#stats > div")
-            empower, reroll = [stats.nth(i).bounding_box() for i in (3, 4)]
+            empower, reroll = [stats.nth(i).bounding_box() for i in (2, 3)]
             assert stats.nth(3).evaluate("el => getComputedStyle(el).borderTopWidth") == "0px"
-            assert empower["y"] == reroll["y"] > stats.nth(2).bounding_box()["y"]
+            assert empower["y"] == reroll["y"] > stats.nth(1).bounding_box()["y"]
             assert reroll["x"] >= empower["x"] + empower["width"]
         padding = page.locator("#rows td:last-child").first.evaluate("el => getComputedStyle(el).paddingRight")
         assert padding == ("24px" if width > 740 else "0px")
@@ -99,7 +100,13 @@ with sync_playwright() as pw:
         page.fill("#emp","0")
         page.fill("#y","1")
         run()
-        assert "Chance of losing HP" in page.inner_text("#summary")
+        assert not page.is_visible("#outcomes")
+        assert "Chance of losing HP" in page.inner_text("#roundRisk")
+        for i in (0, 1):
+            page.locator("#rows tr").nth(i).click()
+            success = float(page.locator("#stats .big").first.inner_text().rstrip("%"))
+            risk = float(page.inner_text("#riskValue").rstrip("%"))
+            assert abs(success + risk - 100) < .02
         assert page.locator("#rows tr").count() == 21
         page.select_option("#mode","check")
         run()
@@ -118,7 +125,7 @@ with sync_playwright() as pw:
         page.fill("#hp", "6")
         page.fill("#rr", "0")
         run()
-        assert page.locator("#stats .big").nth(2).inner_text() == "4.00"
+        assert page.locator("#stats .big").nth(1).inner_text() == "4.00"
         assert page.locator("#rows tr").first.locator("td").nth(3).inner_text() == "4.00"
         assert page.locator("#rows tr").first.locator(".dice").all_text_contents() == ["3W","1Y"]
         assert "directly" in page.inner_text("#status")
@@ -126,14 +133,14 @@ with sync_playwright() as pw:
         assert page.inner_text("#poolTitle") == "Optimal Strategy"
         assert page.inner_text("#distribution") == "Roll Distribution"
         labels = ["Success Rate", "Auto-Fail Rate", "Avg Total", "Empowers", "Rerolls"]
-        assert page.locator("#stats small").all_text_contents() == [*labels[:2], "Average Total", *labels[3:]]
+        assert page.locator("#stats small").all_text_contents() == [labels[0], "Average Total", *labels[3:]]
         assert page.inner_text("#objective") == "Highest Avg"
         assert "Chance of 0 damage" in page.inner_text("#summary")
         assert page.get_by_text("Top Configurations", exact=True).is_visible()
         assert page.locator("th").all_text_contents() == ["Dice Combination", *labels]
         assert page.locator("#summary strong").all_text_contents() == ["1.84", "2", "40.74%"]
         page.locator("#rows tr").nth(1).click()
-        assert page.locator("#stats .big").all_text_contents() == page.locator("#rows .selected td").all_text_contents()[1:]
+        assert page.locator("#stats .big").all_text_contents() == page.locator("#rows .selected td:not(:first-child):not(:nth-child(3))").all_text_contents()
         assert page.locator("#summary strong").last.inner_text() == page.locator("#hist b").first.inner_text()
         page.fill("#hp", "1")
         run()

@@ -338,6 +338,7 @@
         font-size: 12px;
       }
     }
+    #roundRisk { text-align: center; margin-top: 10px; font-size: 14px; }
     #summary {
       display: flex;
       flex-wrap: wrap;
@@ -420,16 +421,12 @@
       }
       #stats {
         margin-top: 6px;
-        grid-template-columns: repeat(6, minmax(0, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 5px 4px;
         text-align: center;
       }
-      #stats > div {
-        grid-column: span 2;
-      }
-      #setup.story ~ #results #stats > div,
-      #stats > div:nth-last-child(-n + 2) {
-        grid-column: span 3;
+      #setup.story ~ #results #stats {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
       }
       #stats small {
         font-size: clamp(11px, 3vw, 13px);
@@ -646,6 +643,7 @@
         </div>
         <div id="best"></div>
         <div class="grid" id="stats"></div>
+        <div id="roundRisk" hidden>Chance of losing HP: <strong id="riskValue"></strong></div>
       </div>
       <div class="panel" id="outcomes">
         <h2><span id="distribution">Roll Distribution</span></h2>
@@ -1066,17 +1064,16 @@
           (v, i) =>
             `<div><small>${i === 2 ? "Average Total" : metrics[i]}</small><div class="big">${v}</div></div>`,
         )
-        .filter((_, i) => o.mode === "combat" || i !== 2)
+        .filter((_, i) => i !== 1 && (o.mode === "combat" || i !== 2))
         .join("");
-      if (o.mode === "check") return;
-      const summary =
-        o.mode === "combat"
-          ? [
-              ["Expected Damage", c.avg.toFixed(2)],
-              ["Armor", o.def],
-              ["Chance of 0 damage", pct(c.hist[0])],
-            ]
-          : [["Chance of losing HP", pct(c.hist[0])]];
+      $("roundRisk").hidden = o.mode !== "round";
+      if (o.mode === "round") $("riskValue").textContent = pct(c.hist[0]);
+      if (o.mode !== "combat") return;
+      const summary = [
+        ["Expected Damage", c.avg.toFixed(2)],
+        ["Armor", o.def],
+        ["Chance of 0 damage", pct(c.hist[0])],
+      ];
       $("summary").innerHTML = summary
         .map(
           ([name, value]) => `<span>${name}: <strong>${value}</strong></span>`,
@@ -1085,7 +1082,7 @@
       $("hist").innerHTML = c.hist
         .map(
           (p, i) =>
-            `<div class="hist"><span>${o.mode !== "combat" ? ["Fail", "Pass"][i] : i === c.hist.length - 1 && o.hp > 12 ? i + "+ HP" : i + " HP"}</span><div class="bar"><i style="width:${100 * p}%"></i></div><b>${pct(p)}</b></div>`,
+            `<div class="hist"><span>${i === c.hist.length - 1 && o.hp > 12 ? i + "+ HP" : i + " HP"}</span><div class="bar"><i style="width:${100 * p}%"></i></div><b>${pct(p)}</b></div>`,
         )
         .join("");
     }
@@ -1102,10 +1099,7 @@
       $("checkEmp").closest("label").hidden = !check;
       for (const id of ["ability", "goal", "hp"])
         $(id).closest("label").hidden = !combat;
-      $("outcomes").hidden = check;
-      $("distribution").textContent = combat
-        ? "Roll Distribution"
-        : "Round outcomes";
+      $("outcomes").hidden = !combat;
       $("ability").disabled = !combat;
       $("rearLabel").hidden = !combat || $("ability").value !== "bs";
       $("quillLabel").hidden = !combat || $("ability").value !== "qt";
