@@ -11,9 +11,12 @@ with sync_playwright() as pw:
         page.goto(os.getenv("APP_URL", "http://127.0.0.1:3000/"))
         assert page.input_value("#quality") == "20000" and page.input_value("#optional") == "no"
         assert not page.locator("#extra,#mod,#policy,#spend").count()
+        assert page.locator("#goal option").all_text_contents() == ["Maximize damage", "Deal at least 1 hp"]
+        assert page.get_by_label("Enemy Defense").is_visible()
+        assert page.get_by_label("Enemy Remaining HP").is_visible()
+        assert page.locator(".pool input").count() == 3 and not page.locator("#w").count()
         page.click("#advanced summary")
         page.select_option("#quality", "5000")
-        page.fill("#w", "3")
 
         def run():
             page.click("#run")
@@ -24,7 +27,14 @@ with sync_playwright() as pw:
             return page.inner_text("#stats")
 
         assert not page.is_visible("#predictionLabel")
+        page.fill("#emp", "0")
         standard = run()
+        assert page.locator("#rows tr").count() == 11
+        page.select_option("#goal", "hit")
+        run()
+        chances = [float(x.rstrip("%")) for x in page.locator("#rows td:nth-child(3)").all_text_contents()]
+        assert chances == sorted(chances, reverse=True)
+        page.select_option("#goal", "avg")
         page.select_option("#ability", "bs")
         assert page.locator("#rows tr").count()
         run()
@@ -32,15 +42,14 @@ with sync_playwright() as pw:
         page.select_option("#rear", "yes")
         assert "Battleflow" in run()
         assert page.locator("#rows tr").count() > before
+        page.fill("#emp", "1")
         page.select_option("#ability", "ps")
-        page.fill("#w", "10")
         assert "Correct initial" in run()
         rows = page.inner_text("#rows")
         assert rows.count("Predict hit") == rows.count("Predict miss") == 20
         page.locator("#rows tr").filter(has_text="Predict miss").first.click()
         assert "Predict miss" in page.inner_text("#best")
         assert "predict hit instead" in page.inner_text("#comparison")
-        page.fill("#w", "1")
         page.select_option("#prediction", "hit")
         run()
         assert "Predict miss" not in page.inner_text("#rows")
@@ -53,12 +62,11 @@ with sync_playwright() as pw:
         assert "Check success" in run() and "Animus" not in page.inner_text("#stats")
         page.select_option("#mode", "combat")
         page.select_option("#ability", "normal")
-        page.fill("#w", "3")
+        page.fill("#emp", "0")
         assert run() == standard
-        page.fill("#w", "0")
         page.select_option("#mode", "check")
-        page.click("#run")
-        assert "at least one die" in page.inner_text("#status") and not page.is_visible("#results")
+        run()
+        assert page.locator("#rows tr").count() == 10
         print(width, "passed")
         page.close()
     browser.close()

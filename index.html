@@ -218,22 +218,24 @@
       width: 100%;
       margin-top: 8px;
     }
+    .numbers.pool {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
     .pool label:before {
       content: "";
       display: inline-block;
       width: 10px;
       height: 10px;
-      background: #ecebe5;
       border-radius: 3px;
       margin-right: 7px;
     }
-    .pool label:nth-child(2):before {
+    .pool label:nth-child(1):before {
       background: #e7c64f;
     }
-    .pool label:nth-child(3):before {
+    .pool label:nth-child(2):before {
       background: #e66a5e;
     }
-    .pool label:nth-child(4):before {
+    .pool label:nth-child(3):before {
       background: #45484c;
       outline: 1px solid #888;
     }
@@ -304,10 +306,8 @@
         >
         <label
           >Optimize for<select id="goal">
-            <option value="avg">Expected HP loss</option>
-            <option value="hit">Deal damage</option>
-            <option value="kill">Break location</option>
-            <option value="safe">Avoid automatic miss</option>
+            <option value="avg">Maximize damage</option>
+            <option value="hit">Deal at least 1 hp</option>
           </select></label
         >
         <label id="rearLabel" hidden
@@ -333,11 +333,11 @@
       </div>
       <div class="grid numbers">
         <label id="deflabel"
-          ><span id="target">Defense</span
+          ><span id="target">Enemy Defense</span
           ><input id="def" type="number" min="1" max="100" value="5"
         /></label>
         <label
-          >Remaining HP<input id="hp" type="number" min="1" max="100" value="3"
+          >Enemy Remaining HP<input id="hp" type="number" min="1" max="100" value="3"
         /></label>
         <label
           >Redraw tokens<input id="rr" type="number" min="0" max="10" value="1"
@@ -356,14 +356,6 @@
       <h2>Might pool</h2>
       <div class="grid numbers pool">
         <label
-          >White dice (max)<input
-            id="w"
-            type="number"
-            min="0"
-            max="10"
-            value="10"
-        /></label>
-        <label
           >Yellow Might<input id="y" type="number" min="0" max="10" value="0"
         /></label>
         <label
@@ -373,6 +365,7 @@
           >Black Might<input id="b" type="number" min="0" max="10" value="0"
         /></label>
       </div>
+      <small style="display:block;margin-top:10px">White dice are chosen automatically (up to 10).</small>
       <details id="advanced">
         <summary>Simulation settings</summary>
         <div class="grid">
@@ -563,16 +556,8 @@
         for (; paid < o.rr || free > 0;) {
           let z = blanks(),
             total = sum() + o.mod + bonus;
-          let met =
-            o.mode === "check"
-              ? total >= o.def
-              : o.goal === "kill"
-                ? total >= o.def * o.hp
-                : o.goal === "hit"
-                  ? total >= o.def
-                  : o.goal === "safe"
-                    ? true
-                    : false;
+          const met =
+            (o.mode === "check" || o.goal === "hit") && total >= o.def;
           if (z < 2 && (met || (o.policy === "conserve" && total >= o.def)))
             break;
           let candidates = arr.filter(
@@ -659,15 +644,7 @@
           )
           .join("") || "<span>0 dice</span>";
     function score(c, o) {
-      return o.mode === "check"
-        ? c.hit
-        : o.goal === "hit"
-          ? c.hit
-          : o.goal === "kill"
-            ? c.kill
-            : o.goal === "safe"
-              ? 1 - c.miss
-              : c.avg;
+      return o.mode === "check" || o.goal === "hit" ? c.hit : c.avg;
     }
     function predictionText(c, o) {
       return o.ability === "ps"
@@ -740,7 +717,7 @@
     function syncAbility() {
       let combat = $("mode").value === "combat";
       $("setup").classList.toggle("story", !combat);
-      $("target").textContent = combat ? "Defense" : "Target sum";
+      $("target").textContent = combat ? "Enemy Defense" : "Target sum";
       for (const id of ["ability", "goal", "hp"])
         $(id).closest("label").hidden = !combat;
       $("distribution").textContent = combat ? "HP loss" : "Check outcomes";
@@ -761,13 +738,12 @@
       $("results").hidden = true;
     });
     $("run").onclick = async () => {
-      let o = { mod: 0, extra: 0, spend: "all", policy: "aggressive", hp: 1 };
+      let o = { w: 10, mod: 0, extra: 0, spend: "all", policy: "aggressive", hp: 1 };
       for (let id of [
         "def",
         ...($("mode").value === "combat" ? ["hp"] : []),
         "rr",
         "emp",
-        "w",
         "y",
         "r",
         "b",
