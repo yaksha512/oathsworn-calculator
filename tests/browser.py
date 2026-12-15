@@ -52,15 +52,17 @@ with sync_playwright() as pw:
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             if page.input_value("#mode") == "combat":
                 assert page.is_visible("#outcomes")
+                assert page.is_visible("#autoFailHeader")
+                assert page.locator("#stats small").nth(1).inner_text() == "Auto-Fail Rate"
                 assert abs(sum(float(x[:-1]) for x in page.locator("#hist b").all_text_contents()) - 100) < .1
             assert page.locator(".scroll").evaluate("el => el.scrollWidth <= el.clientWidth")
             assert page.locator("#rows tr").first.evaluate("el => getComputedStyle(el).display") == ("grid" if width <= 740 else "table-row")
             if page.input_value("#mode") != "combat":
                 expected = ["Success Rate", "Empowers", "Avg Rerolls"]
-                if page.input_value("#mode") == "round":
-                    expected.insert(1, "Auto-Fail Rate")
+                assert page.is_hidden("#autoFailHeader")
+                assert not page.locator('#rows [data-label="Auto-Fail Rate"]').count()
                 assert page.locator("#stats small").all_text_contents() == expected
-                assert page.locator("#rows tr").first.locator("td").count() == 6
+                assert page.locator("#rows tr").first.locator("td").count() == 5
             assert page.is_visible("#roundRisk") == (page.input_value("#mode") == "round")
             return page.inner_text("#stats")
 
@@ -103,11 +105,20 @@ with sync_playwright() as pw:
         page.locator("#rows tr").filter(has_text="Predict miss").first.click()
         assert "Predict miss" in page.inner_text("#best")
         assert "Predict miss" in page.inner_text("#rows .selected")
+        rates = page.inner_text("#missRates")
+        assert rates.startswith("Initial miss chance ")
+        assert rates.endswith("After rerolls " + page.locator("#stats .big").nth(1).inner_text())
+        assert float(rates.split()[3].rstrip("%")) > float(rates.split()[-1].rstrip("%"))
         page.select_option("#prediction", "hit")
+        page.fill("#rr", "0")
         run()
         assert "Predict miss" not in page.inner_text("#rows")
+        rates = page.inner_text("#missRates").split()
+        assert rates[3] == rates[-1], rates
+        page.fill("#rr", "1")
         page.select_option("#ability", "qt")
         run()
+        assert page.is_hidden("#missRates")
         assert "Animus" in page.inner_text("#best")
         page.select_option("#mode", "check")
         assert page.inner_text("#target") == "Check difficulty"
