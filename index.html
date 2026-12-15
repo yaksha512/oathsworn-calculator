@@ -216,24 +216,31 @@
     #status:empty {
       display: none;
     }
-    .pool label {
-      display: block;
-    }
-    .pool input {
-      display: block;
-      width: 100%;
-      margin-top: 8px;
-    }
     .numbers.pool {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
-    .pool label:before {
+    .pool label {
+      flex-direction: row;
+      align-items: center;
+      gap: 7px;
+    }
+    .pool input {
+      width: 100%;
+    }
+    .pool label::before {
       content: "";
-      display: inline-block;
-      width: 10px;
-      height: 10px;
-      border-radius: 3px;
-      margin-right: 7px;
+      flex: none;
+      width: clamp(22px, 6vw, 28px);
+      aspect-ratio: 1;
+      border-radius: 5px;
+    }
+    @media (max-width: 380px) {
+      .pool label {
+        flex-direction: column;
+      }
+      .pool input {
+        text-align: center;
+      }
     }
     .pool label:nth-child(1):before {
       background: #e7c64f;
@@ -531,14 +538,32 @@
       <div id="mightPool">
         <h2>Dice Pool</h2>
         <div class="grid numbers pool">
-          <label
-            >Yellow Might<input id="y" type="number" min="0" max="10" value="0"
+          <label title="Yellow Might">
+            <input
+              aria-label="Yellow Might"
+              id="y"
+              type="number"
+              min="0"
+              max="10"
+              value="0"
           /></label>
-          <label
-            >Red Might<input id="r" type="number" min="0" max="10" value="0"
+          <label title="Red Might">
+            <input
+              aria-label="Red Might"
+              id="r"
+              type="number"
+              min="0"
+              max="10"
+              value="0"
           /></label>
-          <label
-            >Black Might<input id="b" type="number" min="0" max="10" value="0"
+          <label title="Black Might">
+            <input
+              aria-label="Black Might"
+              id="b"
+              type="number"
+              min="0"
+              max="10"
+              value="0"
           /></label>
         </div>
         <small style="display: block; margin-top: 10px"
@@ -575,7 +600,7 @@
         <div id="best"></div>
         <div class="grid" id="stats"></div>
       </div>
-      <div class="panel">
+      <div class="panel" id="outcomes">
         <h2><span id="distribution">Roll Distribution</span></h2>
         <div id="hist"></div>
         <div id="summary"></div>
@@ -583,8 +608,8 @@
       <div class="panel">
         <h2>Top Configurations</h2>
         <p>
-          Select a dice combination for its detailed distribution. Simulated
-          results can vary in close rankings.
+          Select a combination to see its strategy. Simulated results can vary
+          in close rankings.
         </p>
         <div class="scroll">
           <table>
@@ -995,6 +1020,7 @@
             `<div><small>${i === 2 ? "Average Total" : metrics[i]}</small><div class="big">${v}</div></div>`,
         )
         .join("");
+      if (o.mode === "check") return;
       const summary =
         o.mode === "combat"
           ? [
@@ -1002,9 +1028,7 @@
               ["Armor", o.def],
               ["Chance of 0 damage", pct(c.hist[0])],
             ]
-          : o.mode === "round"
-            ? [["Lose 1 HP", pct(c.hist[0])]]
-            : [["Average successes", c.avg.toFixed(2)]];
+          : [["Lose 1 HP", pct(c.hist[0])]];
       $("summary").innerHTML = summary
         .map(
           ([name, value]) => `<span>${name}: <strong>${value}</strong></span>`,
@@ -1030,11 +1054,10 @@
       $("checkEmp").closest("label").hidden = !check;
       for (const id of ["ability", "goal", "hp"])
         $(id).closest("label").hidden = !combat;
+      $("outcomes").hidden = check;
       $("distribution").textContent = combat
         ? "Roll Distribution"
-        : check
-          ? "Check outcomes"
-          : "Round outcomes";
+        : "Round outcomes";
       $("ability").disabled = !combat;
       $("rearLabel").hidden = !combat || $("ability").value !== "bs";
       $("quillLabel").hidden = !combat || $("ability").value !== "qt";

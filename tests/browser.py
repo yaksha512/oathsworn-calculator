@@ -24,7 +24,9 @@ with sync_playwright() as pw:
             page.wait_for_selector("#results:visible")
             assert not errors, errors
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-            assert abs(sum(float(x[:-1]) for x in page.locator("#hist b").all_text_contents()) - 100) < .1
+            if page.input_value("#mode") != "check":
+                assert page.is_visible("#outcomes")
+                assert abs(sum(float(x[:-1]) for x in page.locator("#hist b").all_text_contents()) - 100) < .1
             assert page.locator(".scroll").evaluate("el => el.scrollWidth <= el.clientWidth")
             assert page.locator("#rows tr").first.evaluate("el => getComputedStyle(el).display") == ("grid" if width <= 740 else "table-row")
             return page.inner_text("#stats")
@@ -32,6 +34,9 @@ with sync_playwright() as pw:
         assert not page.is_visible("#predictionLabel")
         page.fill("#emp", "0")
         assert page.inner_text("#mightPool h2") == "Dice Pool"
+        for color in ("Yellow", "Red", "Black"):
+            assert page.get_by_role("spinbutton", name=color + " Might").is_visible()
+        assert not page.inner_text(".pool").strip()
         standard = run()
         if width <= 740:
             stats = page.locator("#stats > div")
@@ -79,8 +84,8 @@ with sync_playwright() as pw:
         assert page.is_disabled("#ability") and not page.is_visible("#quillLabel")
         run()
         assert not page.is_visible("#objective")
-        assert len(page.inner_text("#summary strong").split(".")[1]) == 2
-        assert "Average successes" in page.inner_text("#summary") and "Animus" not in page.inner_text("#best")
+        assert not page.is_visible("#outcomes")
+        assert "Animus" not in page.inner_text("#best")
         page.fill("#checkEmp","1")
         run()
         assert page.locator("#rows .d3").count()
