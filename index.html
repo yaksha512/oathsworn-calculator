@@ -1151,6 +1151,9 @@
       }
       syncAbility();
     };
+    $("goal").onchange = () => {
+      $("optional").value = $("goal").value === "hit" ? "yes" : "no";
+    };
     $("ability").onchange = syncAbility;
     syncAbility();
     document.querySelector("main").addEventListener("input", () => {
