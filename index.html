@@ -175,154 +175,224 @@
       color: var(--accent);
       font-weight: bold;
     }
+
+    .numbers {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .actions {
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      margin-bottom: 16px;
+    }
+    .story {
+      display: grid;
+      grid-template-columns: 1fr 3fr;
+      gap: 16px;
+    }
+    .story .actions {
+      display: block;
+      margin: 0;
+    }
+    .story .numbers {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    summary {
+      cursor: pointer;
+      color: var(--accent);
+      font-weight: 600;
+    }
+    #advanced {
+      margin-top: 18px;
+      font-size: 14px;
+    }
+    #advanced .grid {
+      margin-top: 12px;
+    }
+    #status:empty {
+      display: none;
+    }
+    .pool label {
+      display: block;
+    }
+    .pool input {
+      display: block;
+      width: 100%;
+      margin-top: 8px;
+    }
+    .pool label:before {
+      content: "";
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      background: #ecebe5;
+      border-radius: 3px;
+      margin-right: 7px;
+    }
+    .pool label:nth-child(2):before {
+      background: #e7c64f;
+    }
+    .pool label:nth-child(3):before {
+      background: #e66a5e;
+    }
+    .pool label:nth-child(4):before {
+      background: #45484c;
+      outline: 1px solid #888;
+    }
+    @media (max-width: 740px) {
+      .numbers,
+      .story .numbers,
+      .actions {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+      .story,
+      .story .numbers {
+        display: contents;
+      }
+      #setup {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+      #setup .grid {
+        display: contents;
+      }
+      #setup:not(.story) .actions label:has(select) {
+        grid-column: 1/-1;
+      }
+      main {
+        padding: 18px 12px;
+      }
+      h1 {
+        font-size: 25px;
+      }
+      .panel {
+        padding: 14px;
+        margin: 12px 0;
+      }
+      input,
+      select {
+        font-size: 16px;
+      }
+      label {
+        min-width: 0;
+        font-size: 12px;
+      }
+    }
+    .check tr > :is(:nth-child(6), :nth-child(7)) {
+      display: none;
+    }
   </style>
   <main>
     <div class="eyebrow">INTO THE DEEPWOOD · DICE EDITION</div>
     <h1>Oathsworn Might optimizer</h1>
-    <p>
-      Compare legal dice pools, Empower distributions and reroll outcomes. No
-      installation or internet required.
-    </p>
-    <section class="panel">
-      <h2>Attack or check</h2>
-      <div class="grid">
+    <p>Find the best dice pool for your attack or story check.</p>
+    <section class="panel" id="setup">
+      <div class="grid actions">
         <label
           >Mode<select id="mode">
             <option value="combat">Combat</option>
             <option value="check">Story check</option>
           </select></label
-        ><label
+        >
+        <label
           >Attack ability<select id="ability">
             <option value="normal">Standard attack</option>
             <option value="ps">Avi — Prescient Strike</option>
             <option value="bs">Avi — Backstab</option>
             <option value="qt">Avi — Quill Throw</option>
           </select></label
-        ><label id="rearLabel" hidden
+        >
+        <label
+          >Optimize for<select id="goal">
+            <option value="avg">Expected HP loss</option>
+            <option value="hit">Deal damage</option>
+            <option value="kill">Break location</option>
+            <option value="safe">Avoid automatic miss</option>
+          </select></label
+        >
+        <label id="rearLabel" hidden
           >Attack position<select id="rear">
             <option value="no">Front or side</option>
             <option value="yes">Rear · Empowered ×5</option>
           </select></label
-        ><label id="predictionLabel" hidden
-          >Prescient Strike prediction<select id="prediction">
+        >
+        <label id="predictionLabel" hidden
+          >Prediction<select id="prediction">
             <option value="auto">Compare hit and miss</option>
             <option value="hit">Predict hit</option>
             <option value="miss">Predict miss</option>
           </select></label
-        ><label id="quillLabel" hidden
+        >
+        <label id="quillLabel" hidden
           >Quill Throw assumption<select id="quill">
             <option value="final">Final draw · exclude misses</option>
             <option value="all">Final draw · include misses</option>
             <option value="initial">Initial draw · include misses</option>
           </select></label
-        ><label id="deflabel"
-          >Defense / target sum<input
-            id="def"
-            type="number"
-            min="1"
-            max="100"
-            value="5" /></label
-        ><label
-          >Damage / check modifier<input
-            id="mod"
-            type="number"
-            min="-50"
-            max="50"
-            value="0" /></label
-        ><label
-          >Remaining HP / break target<input
-            id="hp"
-            type="number"
-            min="1"
-            max="100"
-            value="3" /></label
-        ><label
-          >Optimize for<select id="goal">
-            <option value="avg">Expected HP loss / success</option>
-            <option value="hit">Chance of dealing HP damage</option>
-            <option value="kill">Chance of breaking location</option>
-            <option value="safe">Avoid automatic miss</option>
-          </select></label
-        ><label
-          >Redraw tokens<input
-            id="rr"
-            type="number"
-            min="0"
-            max="10"
-            value="1" /></label
-        ><label
-          >Empowered ×3 tokens<input
+        >
+      </div>
+      <div class="grid numbers">
+        <label id="deflabel"
+          ><span id="target">Defense</span
+          ><input id="def" type="number" min="1" max="100" value="5"
+        /></label>
+        <label
+          >Remaining HP<input id="hp" type="number" min="1" max="100" value="3"
+        /></label>
+        <label
+          >Redraw tokens<input id="rr" type="number" min="0" max="10" value="1"
+        /></label>
+        <label
+          >Empower ×3 tokens<input
             id="emp"
             type="number"
             min="0"
             max="10"
-            value="1" /></label
-        ><label
-          >Extra Empower upgrades (ability)<input
-            id="extra"
-            type="number"
-            min="0"
-            max="30"
-            value="0"
+            value="1"
         /></label>
       </div>
     </section>
     <section class="panel">
-      <h2>Base Might pool</h2>
-      <div class="grid">
+      <h2>Might pool</h2>
+      <div class="grid numbers pool">
         <label
-          >Maximum white dice<input
+          >White dice (max)<input
             id="w"
             type="number"
             min="0"
             max="10"
-            value="10" /></label
-        ><label
-          >Yellow Might<input
-            id="y"
-            type="number"
-            min="0"
-            max="10"
-            value="0" /></label
-        ><label
-          >Red Might<input
-            id="r"
-            type="number"
-            min="0"
-            max="10"
-            value="0" /></label
-        ><label
-          >Black Might<input
-            id="b"
-            type="number"
-            min="0"
-            max="10"
-            value="0" /></label
-        ><label
-          >Colored Might<select id="optional">
-            <option value="no">Use all colored Might</option>
-            <option value="yes">Allow fewer colored dice</option>
-          </select></label
-        ><label
-          >Simulation precision<select id="quality">
-            <option value="5000">Quick · 5,000 per pool</option>
-            <option value="20000" selected>Standard · 20,000 per pool</option>
-            <option value="80000">High · 80,000 per pool</option>
-          </select></label
-        ><label
-          >Empower use<select id="spend">
-            <option value="all">Compare all token budgets</option>
-            <option value="max">Use all available tokens</option>
-          </select></label
-        ><label
-          >Reroll strategy<select id="policy">
-            <option value="aggressive">Pursue objective</option>
-            <option value="conserve">Only rescue miss / zero HP</option>
-          </select></label
-        >
+            value="10"
+        /></label>
+        <label
+          >Yellow Might<input id="y" type="number" min="0" max="10" value="0"
+        /></label>
+        <label
+          >Red Might<input id="r" type="number" min="0" max="10" value="0"
+        /></label>
+        <label
+          >Black Might<input id="b" type="number" min="0" max="10" value="0"
+        /></label>
       </div>
+      <details id="advanced">
+        <summary>Simulation settings</summary>
+        <div class="grid">
+          <label
+            >Simulation precision<select id="quality">
+              <option value="5000">Quick · 5,000 per pool</option>
+              <option value="20000" selected>Standard · 20,000 per pool</option>
+              <option value="80000">High · 80,000 per pool</option>
+            </select></label
+          >
+          <label
+            >Colored Might<select id="optional">
+              <option value="no">Use all colored Might</option>
+              <option value="yes">Allow fewer colored dice</option>
+            </select></label
+          >
+        </div>
+      </details>
       <button id="run">Calculate best dice pools</button>
-      <p id="status" role="status">Choose your Might values and calculate.</p>
+      <p id="status" role="status"></p>
     </section>
     <section id="results" hidden>
       <div class="panel">
@@ -332,7 +402,7 @@
         <div class="grid" id="stats" style="margin-top: 18px"></div>
       </div>
       <div class="panel">
-        <h2>HP loss / check outcome distribution</h2>
+        <h2><span id="distribution">HP loss</span></h2>
         <div id="hist"></div>
       </div>
       <div class="panel">
@@ -347,9 +417,9 @@
               <tr>
                 <th>POOL / PREDICTION</th>
                 <th>EMPOWER</th>
-                <th>HP HIT / SUCCESS</th>
+                <th><span id="success">HP HIT</span></th>
                 <th>AUTO MISS</th>
-                <th>AVG MODIFIED DAMAGE</th>
+                <th><span id="average">AVG DAMAGE</span></th>
                 <th>AVG HP</th>
                 <th>BREAK</th>
                 <th>NET REROLLS</th>
@@ -360,8 +430,8 @@
         </div>
       </div>
     </section>
-    <section class="panel">
-      <h2>How the model works</h2>
+    <details class="panel">
+      <summary>How it works</summary>
       <p>
         White: 0, 0, 1, 1, 2, 2★ · Yellow: 0, 0, 1, 2, 3, 3★ · Red: 0, 0, 2, 3,
         3, 4★ · Black: 0, 0, 3, 3, 4, 5★.
@@ -414,7 +484,7 @@
         ·
         <a href="https://www.perlkonig.com/oathsworn/">Dice face reference</a>.
       </p>
-    </section>
+    </details>
   </main>
   <script>
     const $ = (id) => document.getElementById(id),
@@ -629,14 +699,18 @@
             ]
           : []),
         ["Automatic miss", pct(c.miss)],
-        ["Average modified damage", num(c.raw)],
-        ["Expected HP loss", o.mode === "check" ? "—" : num(c.avg)],
-        [
-          o.ability === "bs"
-            ? "Break · Battleflow one card twice"
-            : "Break location",
-          o.mode === "check" ? "—" : pct(c.kill),
-        ],
+        [o.mode === "check" ? "Average sum" : "Average damage", num(c.raw)],
+        ...(o.mode === "check"
+          ? []
+          : [
+              ["Expected HP loss", o.mode === "check" ? "—" : num(c.avg)],
+              [
+                o.ability === "bs"
+                  ? "Break · Battleflow one card twice"
+                  : "Break location",
+                o.mode === "check" ? "—" : pct(c.kill),
+              ],
+            ]),
         ["Net Empower spent", num(c.emp)],
         ["Net rerolls spent", num(c.net)],
         ...(o.ability === "ps"
@@ -665,6 +739,14 @@
     }
     function syncAbility() {
       let combat = $("mode").value === "combat";
+      $("setup").classList.toggle("story", !combat);
+      $("target").textContent = combat ? "Defense" : "Target sum";
+      for (const id of ["ability", "goal", "hp"])
+        $(id).closest("label").hidden = !combat;
+      $("distribution").textContent = combat ? "HP loss" : "Check outcomes";
+      $("success").textContent = combat ? "HP HIT" : "SUCCESS";
+      $("average").textContent = combat ? "AVG DAMAGE" : "AVG SUM";
+      $("results").classList.toggle("check", !combat);
       $("ability").disabled = !combat;
       $("rearLabel").hidden = !combat || $("ability").value !== "bs";
       $("quillLabel").hidden = !combat || $("ability").value !== "qt";
@@ -674,15 +756,17 @@
     $("mode").onchange = syncAbility;
     $("ability").onchange = syncAbility;
     syncAbility();
+    document.querySelector("main").addEventListener("input", () => {
+      $("status").textContent = "";
+      $("results").hidden = true;
+    });
     $("run").onclick = async () => {
-      let o = {};
+      let o = { mod: 0, extra: 0, spend: "all", policy: "aggressive", hp: 1 };
       for (let id of [
         "def",
-        "mod",
-        "hp",
+        ...($("mode").value === "combat" ? ["hp"] : []),
         "rr",
         "emp",
-        "extra",
         "w",
         "y",
         "r",
@@ -697,7 +781,7 @@
           return;
         }
       }
-      for (let id of ["mode", "goal", "spend", "policy"]) o[id] = $(id).value;
+      for (let id of ["mode", "goal"]) o[id] = $(id).value;
       o.optional = $("optional").value === "yes";
       o.ability = o.mode === "combat" ? $("ability").value : "normal";
       o.rear = $("rear").value === "yes";
@@ -716,8 +800,7 @@
         );
       }
       if (!cs.length) {
-        $("status").textContent =
-          "No legal pool with full token utilization. Try comparing all token budgets or increasing available dice.";
+        $("status").textContent = "Choose at least one die for a story check.";
         return;
       }
       if (cs.length > 15000) {
@@ -725,6 +808,8 @@
           "Too many pools. Reduce base dice or Empower budget.";
         return;
       }
+      const controls = document.querySelectorAll("main input,main select");
+      controls.forEach((el) => (el.disabled = true));
       $("run").disabled = true;
       $("results").hidden = true;
       seed = 123456789;
@@ -774,6 +859,8 @@
       $("status").textContent =
         `Screened ${cs.length} legal pools; refined ${final.length} with ${o.quality.toLocaleString()} trials each. Reproducible seeded simulation.`;
       $("results").hidden = false;
+      controls.forEach((el) => (el.disabled = false));
+      syncAbility();
       $("run").disabled = false;
     };
   </script>

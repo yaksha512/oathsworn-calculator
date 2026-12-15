@@ -9,6 +9,9 @@ with sync_playwright() as pw:
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(os.getenv("APP_URL", "http://127.0.0.1:3000/"))
+        assert page.input_value("#quality") == "20000" and page.input_value("#optional") == "no"
+        assert not page.locator("#extra,#mod,#policy,#spend").count()
+        page.click("#advanced summary")
         page.select_option("#quality", "5000")
         page.fill("#w", "3")
 
@@ -44,6 +47,8 @@ with sync_playwright() as pw:
         page.select_option("#ability", "qt")
         assert "Animus" in run()
         page.select_option("#mode", "check")
+        assert page.inner_text("#target") == "Target sum"
+        assert not page.locator("#hp:visible,#goal:visible,#ability:visible").count()
         assert page.is_disabled("#ability") and not page.is_visible("#quillLabel")
         assert "Check success" in run() and "Animus" not in page.inner_text("#stats")
         page.select_option("#mode", "combat")
@@ -51,9 +56,9 @@ with sync_playwright() as pw:
         page.fill("#w", "3")
         assert run() == standard
         page.fill("#w", "0")
-        page.select_option("#spend", "max")
+        page.select_option("#mode", "check")
         page.click("#run")
-        assert "No legal" in page.inner_text("#status") and not page.is_visible("#results")
+        assert "at least one die" in page.inner_text("#status") and not page.is_visible("#results")
         print(width, "passed")
         page.close()
     browser.close()
