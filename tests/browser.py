@@ -56,7 +56,10 @@ with sync_playwright() as pw:
             assert page.locator(".scroll").evaluate("el => el.scrollWidth <= el.clientWidth")
             assert page.locator("#rows tr").first.evaluate("el => getComputedStyle(el).display") == ("grid" if width <= 740 else "table-row")
             if page.input_value("#mode") != "combat":
-                assert page.locator("#stats small").all_text_contents() == ["Success Rate", "Empowers", "Avg Rerolls"]
+                expected = ["Success Rate", "Empowers", "Avg Rerolls"]
+                if page.input_value("#mode") == "round":
+                    expected.insert(1, "Auto-Fail Rate")
+                assert page.locator("#stats small").all_text_contents() == expected
                 assert page.locator("#rows tr").first.locator("td").count() == 6
             assert page.is_visible("#roundRisk") == (page.input_value("#mode") == "round")
             return page.inner_text("#stats")
@@ -70,7 +73,7 @@ with sync_playwright() as pw:
         standard = run()
         if width <= 740:
             stats = page.locator("#stats > div")
-            empower, reroll = [stats.nth(i).bounding_box() for i in (2, 3)]
+            empower, reroll = [stats.nth(i).bounding_box() for i in (3, 4)]
             assert stats.nth(3).evaluate("el => getComputedStyle(el).borderTopWidth") == "0px"
             assert empower["y"] == reroll["y"] > stats.nth(1).bounding_box()["y"]
             assert reroll["x"] >= empower["x"] + empower["width"]
@@ -151,21 +154,21 @@ with sync_playwright() as pw:
         page.fill("#hp", "6")
         page.fill("#rr", "0")
         run()
-        assert page.locator("#stats .big").nth(1).inner_text() == "4.00"
+        assert page.locator("#stats .big").nth(2).inner_text() == "4.00"
         assert page.locator("#rows tr").first.locator("td").nth(3).inner_text() == "4.00"
         assert page.locator("#rows tr").first.locator(".dice").all_text_contents() == ["3W","1Y"]
         assert page.locator("#stats .big").all_text_contents()[-2:] == ["0", "0"]
         assert page.inner_text("#poolTitle") == "Optimal Strategy"
         assert page.inner_text("#distribution") == "Roll Distribution"
         labels = ["Success Rate", "Auto-Fail Rate", "Avg Total", "Empowers", "Avg Rerolls"]
-        assert page.locator("#stats small").all_text_contents() == [labels[0], "Average Total", *labels[3:]]
+        assert page.locator("#stats small").all_text_contents() == [*labels[:2], "Average Total", *labels[3:]]
         assert page.inner_text("#objective") == "Highest Avg"
         assert "Chance of 0 damage" in page.inner_text("#summary")
         assert page.get_by_text("Top Configurations", exact=True).is_visible()
         assert page.locator("th").all_text_contents() == ["Dice Combination", *labels]
         assert page.locator("#summary strong").all_text_contents() == ["1.84", "2", "40.74%"]
         page.locator("#rows tr").nth(1).click()
-        assert page.locator("#stats .big").all_text_contents() == page.locator("#rows .selected td:not(:first-child):not(:nth-child(3))").all_text_contents()
+        assert page.locator("#stats .big").all_text_contents() == page.locator("#rows .selected td:not(:first-child)").all_text_contents()
         assert page.locator("#summary strong").last.inner_text() == page.locator("#hist b").first.inner_text()
         page.fill("#hp", "1")
         run()
@@ -177,12 +180,12 @@ with sync_playwright() as pw:
         assert page.inner_text("#rear option:checked") == "Front or Side"
         page.select_option("#rear", "yes")
         run()
-        assert "3 pools share" in page.inner_text("#tieNote")
-        page.locator("#rows tr").nth(1).click()
-        assert not page.is_visible("#tieNote")
-        page.select_option("#goal","hit")
-        run()
-        assert "tie for first" in page.inner_text("#tieNote")
+        for goal, badge in (("avg", "Highest Avg"), ("hit", "Missing Minimized")):
+            page.select_option("#goal", goal)
+            run()
+            page.locator("#rows tr").nth(1).click()
+            assert page.is_visible("#objective") and page.inner_text("#objective") == badge
+            assert page.locator("#stats small").nth(1).inner_text() == "Auto-Fail Rate"
         print(width, "passed")
         page.close()
     browser.close()

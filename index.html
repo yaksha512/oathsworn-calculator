@@ -425,7 +425,16 @@
         gap: 5px 4px;
         text-align: center;
       }
-      #setup.story ~ #results #stats {
+      #stats[data-mode="combat"] {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+      }
+      #stats[data-mode="combat"] > div {
+        grid-column: span 2;
+      }
+      #stats[data-mode="combat"] > div:nth-last-child(-n + 2) {
+        grid-column: span 3;
+      }
+      #stats[data-mode="check"] {
         grid-template-columns: repeat(3, minmax(0, 1fr));
       }
       #stats small {
@@ -643,7 +652,6 @@
         </div>
         <div id="best"></div>
         <div class="grid" id="stats"></div>
-        <small id="tieNote" hidden style="margin-top: 10px; display: block"></small>
         <div id="roundRisk" hidden>Chance of losing HP: <strong id="riskValue"></strong></div>
       </div>
       <div class="panel" id="outcomes">
@@ -1053,37 +1061,20 @@
         (prediction ? `<div><small>${prediction}</small></div>` : "")
       );
     }
-    // Never infer ties from rounded percentages or sampled outcomes.
-    function tieNote(rows, o, direct) {
-      if (!direct || rows.length < 2) return "";
-      const best = rows[0];
-      const sameChance = rows.filter(c => c.hit === best.hit && c.t === best.t);
-      const tied = o.goal === "avg"
-        ? sameChance.filter(c => c.avg === best.avg)
-        : sameChance;
-      if (tied.length > 1) {
-        return o.goal === "avg"
-          ? `${tied.length} pools tie for first on success rate and expected HP damage.`
-          : `${tied.length} pools tie for first on success rate.`;
-      }
-      const similar = sameChance.filter(c => c.raw === best.raw);
-      if (similar.length < 2) return "";
-      return `${similar.length} pools share the same success rate and average total. This one ranks first on expected damage after armor and the HP cap.`;
-    }
     function show(c, o, ranked) {
       $("poolTitle").textContent =
         c === ranked[0] ? "Optimal Strategy" : "Selected Strategy";
-      $("objective").hidden = c !== ranked[0] || o.mode !== "combat";
+      $("objective").hidden = o.mode !== "combat";
       $("objective").textContent =
         o.goal === "avg" ? "Highest Avg" : "Missing Minimized";
       $("best").innerHTML = combination(c, o);
-      $("tieNote").hidden = c !== ranked[0] || !$("tieNote").textContent;
+      $("stats").dataset.mode = o.mode;
       $("stats").innerHTML = values(c, o)
         .map(
           (v, i) =>
             `<div><small>${i === 2 ? "Average Total" : metrics[i]}</small><div class="big">${v}</div></div>`,
         )
-        .filter((_, i) => i !== 1 && (o.mode === "combat" || i !== 2))
+        .filter((_, i) => i === 1 ? o.mode !== "check" : i !== 2 || o.mode === "combat")
         .join("");
       $("roundRisk").hidden = o.mode !== "round";
       if (o.mode === "round") $("riskValue").textContent = pct(c.hist[0]);
@@ -1260,7 +1251,6 @@
               .join("")}</tr>`,
         )
         .join("");
-      $("tieNote").textContent = tieNote(final, o, direct);
       show(final[0], o, final);
       for (const tr of $("rows").rows) {
         tr.onclick = () => {
