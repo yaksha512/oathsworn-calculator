@@ -306,6 +306,25 @@
       outline-offset: -2px;
     }
     @media (max-width: 740px) {
+      #stats {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 12px 4px;
+        text-align: center;
+      }
+      #stats > div {
+        grid-column: span 2;
+      }
+      #stats > div:nth-last-child(-n + 2) {
+        grid-column: span 3;
+        border-top: 1px solid var(--line);
+        padding-top: 10px;
+      }
+      #stats small {
+        font-size: clamp(11px, 3vw, 13px);
+      }
+      #stats .big {
+        font-size: clamp(18px, 5.6vw, 26px);
+      }
       .scroll table,
       #rows {
         display: block;

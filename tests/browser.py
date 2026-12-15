@@ -33,6 +33,11 @@ with sync_playwright() as pw:
         page.fill("#emp", "0")
         assert page.inner_text("#mightPool h2") == "Dice Pool"
         standard = run()
+        if width <= 740:
+            stats = page.locator("#stats > div")
+            empower, reroll = [stats.nth(i).bounding_box() for i in (3, 4)]
+            assert empower["y"] == reroll["y"] > stats.nth(2).bounding_box()["y"]
+            assert reroll["x"] >= empower["x"] + empower["width"]
         padding = page.locator("#rows td:last-child").first.evaluate("el => getComputedStyle(el).paddingRight")
         assert padding == ("24px" if width > 740 else "0px")
         assert all(len(v.partition(".")[2]) <= 2 for v in page.locator("#rows td:last-child").all_text_contents())
