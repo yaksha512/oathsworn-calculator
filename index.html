@@ -425,7 +425,16 @@
         gap: 5px 4px;
         text-align: center;
       }
-      #setup.story ~ #results #stats {
+      #stats[data-mode="combat"] {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+      }
+      #stats[data-mode="combat"] > div {
+        grid-column: span 2;
+      }
+      #stats[data-mode="combat"] > div:nth-last-child(-n + 2) {
+        grid-column: span 3;
+      }
+      #stats:not([data-mode="combat"]) {
         grid-template-columns: repeat(3, minmax(0, 1fr));
       }
       #stats small {
@@ -455,6 +464,9 @@
         padding: 7px 9px;
         margin-bottom: 6px;
       }
+      #setup.story ~ #results #rows tr {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
       #rows tr.selected {
         border-color: var(--accent);
         background: #2d3035;
@@ -479,7 +491,7 @@
         font-weight: 400;
         margin-bottom: 0;
       }
-      #rows td:nth-child(n + 5) {
+      #rows td:nth-last-child(-n + 2) {
         grid-row: 3;
         grid-column: 1 / -1;
         width: 50%;
@@ -488,7 +500,7 @@
       #rows td:last-child {
         justify-self: end;
       }
-      #rows td:nth-child(n + 5)::before {
+      #rows td:nth-last-child(-n + 2)::before {
         display: inline;
         margin-right: 5px;
       }
@@ -511,7 +523,7 @@
           >Attack ability<select id="ability">
             <option value="normal">Standard attack</option>
             <option value="ps">Avi — Prescient Strike</option>
-            <option value="bs">Avi — Backstab</option>
+            <option value="bs">Avi · Backstab</option>
             <option value="qt">Avi — Quill Throw</option>
           </select></label
         >
@@ -523,7 +535,7 @@
         >
         <label id="rearLabel" hidden
           >Attack position<select id="rear">
-            <option value="no">Front or side</option>
+            <option value="no">Front or Side</option>
             <option value="yes">Rear · Empowered ×5</option>
           </select></label
         >
@@ -642,6 +654,7 @@
           <span id="objective"></span>
         </div>
         <div id="best"></div>
+        <small id="missRates" hidden></small>
         <div class="grid" id="stats"></div>
         <div id="roundRisk" hidden>Chance of losing HP: <strong id="riskValue"></strong></div>
       </div>
@@ -662,7 +675,7 @@
               <tr>
                 <th>Dice Combination</th>
                 <th>Success Rate</th>
-                <th>Auto-Fail Rate</th>
+                <th id="autoFailHeader">Auto-Fail Rate</th>
                 <th>Avg Total</th>
                 <th>Empowers</th>
                 <th>Avg Rerolls</th>
@@ -1055,16 +1068,24 @@
     function show(c, o, ranked) {
       $("poolTitle").textContent =
         c === ranked[0] ? "Optimal Strategy" : "Selected Strategy";
-      $("objective").hidden = c !== ranked[0] || o.mode !== "combat";
+      $("objective").hidden = o.mode !== "combat";
       $("objective").textContent =
         o.goal === "avg" ? "Highest Avg" : "Missing Minimized";
       $("best").innerHTML = combination(c, o);
+      $("missRates").hidden = o.ability !== "ps";
+      if (o.ability === "ps") {
+        // Prediction accuracy is measured before any free or paid rerolls.
+        const initial = c.pred === "miss" ? c.correct : 1 - c.correct;
+        $("missRates").textContent =
+          `Initial miss chance ${pct(initial)} · After rerolls ${pct(c.miss)}`;
+      }
+      $("stats").dataset.mode = o.mode;
       $("stats").innerHTML = values(c, o)
         .map(
           (v, i) =>
             `<div><small>${i === 2 ? "Average Total" : metrics[i]}</small><div class="big">${v}</div></div>`,
         )
-        .filter((_, i) => i !== 1 && (o.mode === "combat" || i !== 2))
+        .filter((_, i) => o.mode === "combat" || (i !== 1 && i !== 2))
         .join("");
       $("roundRisk").hidden = o.mode !== "round";
       if (o.mode === "round") $("riskValue").textContent = pct(c.hist[0]);
@@ -1230,6 +1251,7 @@
         }
         rankPools(final, o);
       }
+      $("autoFailHeader").hidden = o.mode !== "combat";
       $("rows").innerHTML = final
         .map(
           (c, i) =>
@@ -1237,7 +1259,9 @@
               c,
               o,
             )
-              .map((v, i) => `<td data-label="${metrics[i]}">${v}</td>`)
+              .map((v, i) => i === 1 && o.mode !== "combat"
+                ? ""
+                : `<td data-label="${metrics[i]}">${v}</td>`)
               .join("")}</tr>`,
         )
         .join("");
