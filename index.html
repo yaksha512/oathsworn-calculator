@@ -234,6 +234,10 @@
       aspect-ratio: 1;
       border-radius: 5px;
     }
+    #mightPool small {
+      display: block;
+      margin-top: 10px;
+    }
     @media (max-width: 380px) {
       .pool label {
         flex-direction: column;
@@ -260,16 +264,60 @@
         gap: 12px;
       }
 
+      #setup,
+      #setup + .panel {
+        padding: 11px 12px;
+        margin: 9px 0;
+      }
+      #setup label {
+        gap: 3px;
+      }
+      #setup input,
+      #setup select,
+      .pool input {
+        padding: 7px;
+        min-height: 38px;
+      }
+      #setup + .panel p {
+        font-size: 12px;
+        line-height: 1.4;
+        margin: 0 0 8px;
+      }
+      #setup + .panel #status:not(:empty) {
+        margin: 8px 0 0;
+      }
+      #mightPool h2 {
+        font-size: 17px;
+        margin-bottom: 7px;
+      }
+      #mightPool small {
+        margin-top: 5px;
+        font-size: 12px;
+      }
+      #advanced,
+      #run {
+        margin-top: 9px;
+      }
       #setup {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 12px;
+        gap: 7px 10px;
       }
       #setup .grid {
         display: contents;
       }
       #setup .actions label:has(select) {
         grid-column: 1/-1;
+        display: grid;
+        align-items: center;
+        grid-template-columns: 26% minmax(0, 1fr);
+      }
+      #setup.story {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      #setup.story .numbers label {
+        justify-content: flex-end;
+        font-size: 11px;
       }
       main {
         padding: 18px 12px;
@@ -379,6 +427,7 @@
       #stats > div {
         grid-column: span 2;
       }
+      #setup.story ~ #results #stats > div,
       #stats > div:nth-last-child(-n + 2) {
         grid-column: span 3;
       }
@@ -566,9 +615,7 @@
               value="0"
           /></label>
         </div>
-        <small style="display: block; margin-top: 10px"
-          >White dice are chosen automatically (up to 10).</small
-        >
+        <small>White dice are chosen automatically (up to 10).</small>
       </div>
       <details id="advanced">
         <summary>Simulation settings</summary>
@@ -1019,6 +1066,7 @@
           (v, i) =>
             `<div><small>${i === 2 ? "Average Total" : metrics[i]}</small><div class="big">${v}</div></div>`,
         )
+        .filter((_, i) => o.mode === "combat" || i !== 2)
         .join("");
       if (o.mode === "check") return;
       const summary =
@@ -1028,7 +1076,7 @@
               ["Armor", o.def],
               ["Chance of 0 damage", pct(c.hist[0])],
             ]
-          : [["Lose 1 HP", pct(c.hist[0])]];
+          : [["Chance of losing HP", pct(c.hist[0])]];
       $("summary").innerHTML = summary
         .map(
           ([name, value]) => `<span>${name}: <strong>${value}</strong></span>`,

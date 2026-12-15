@@ -29,6 +29,9 @@ with sync_playwright() as pw:
                 assert abs(sum(float(x[:-1]) for x in page.locator("#hist b").all_text_contents()) - 100) < .1
             assert page.locator(".scroll").evaluate("el => el.scrollWidth <= el.clientWidth")
             assert page.locator("#rows tr").first.evaluate("el => getComputedStyle(el).display") == ("grid" if width <= 740 else "table-row")
+            if page.input_value("#mode") != "combat":
+                assert page.locator("#stats small").all_text_contents() == ["Success Rate", "Auto-Fail Rate", "Empowers", "Rerolls"]
+                assert page.locator("#rows tr").first.locator("td").count() == 6
             return page.inner_text("#stats")
 
         assert not page.is_visible("#predictionLabel")
@@ -96,7 +99,7 @@ with sync_playwright() as pw:
         page.fill("#emp","0")
         page.fill("#y","1")
         run()
-        assert "Lose 1 HP" in page.inner_text("#summary")
+        assert "Chance of losing HP" in page.inner_text("#summary")
         assert page.locator("#rows tr").count() == 21
         page.select_option("#mode","check")
         run()
