@@ -539,13 +539,6 @@
             <option value="yes">Rear · Empowered ×5</option>
           </select></label
         >
-        <label id="predictionLabel" hidden
-          >Prediction<select id="prediction">
-            <option value="auto">Compare hit and miss</option>
-            <option value="hit">Predict hit</option>
-            <option value="miss">Predict miss</option>
-          </select></label
-        >
         <label id="quillLabel" hidden
           >Quill Throw assumption<select id="quill">
             <option value="final">Final draw · exclude misses</option>
@@ -716,7 +709,8 @@
         location lets you Battleflow one card twice, regardless of position.
       </p>
       <p>
-        For Prescient Strike, predict before rolling. Two or more initial blanks
+        For Prescient Strike, the calculator compares both predictions for each dice pool.
+        Predict before rolling. Two or more initial blanks
         mean a miss. A correct hit adds 2 damage. A correct miss grants one free
         redraw, used before paid tokens. Redraws never change prediction
         accuracy.
@@ -1119,8 +1113,6 @@
       $("ability").disabled = !combat;
       $("rearLabel").hidden = !combat || $("ability").value !== "bs";
       $("quillLabel").hidden = !combat || $("ability").value !== "qt";
-      $("predictionLabel").hidden = !combat || $("ability").value !== "ps";
-      $("prediction").disabled = !combat || $("ability").value !== "ps";
     }
     const numbers = document.querySelectorAll('main input[type="number"]');
     const modeValues = new Map();
@@ -1190,13 +1182,7 @@
       if (o.ability === "bs" && o.rear) o.extra += 5;
       let cs = configs(o);
       if (o.ability === "ps") {
-        let p = $("prediction").value;
-        cs = cs.flatMap((c) =>
-          (p === "auto" ? ["hit", "miss"] : [p]).map((pred) => ({
-            ...c,
-            pred,
-          })),
-        );
+        cs = cs.flatMap((c) => ["hit", "miss"].map((pred) => ({ ...c, pred })));
       }
       if (!cs.length) {
         $("status").textContent = "Choose at least one die for a story check.";
