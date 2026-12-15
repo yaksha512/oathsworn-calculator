@@ -709,7 +709,8 @@
         Armor × remaining HP. Rerolls stop once a break is secured. Quill Throw
         still predicts the full dice total. Maximize damage favors the highest
         chance of dealing at least 1 HP among pools within 3% of the best
-        expected HP loss.
+        expected HP loss. Deal at least 1 hp breaks success-rate ties by higher
+        expected HP loss, then fewer Empowers and fewer average rerolls.
       </p>
       <p>
         Dice only; no card depletion or automatic minimum damage. On a final
@@ -899,6 +900,7 @@
         }
         return (
           score(b, o) - score(a, o) ||
+          (o.mode === "combat" && o.goal === "hit" ? b.avg - a.avg : 0) ||
           a.t - b.t ||
           a.net - b.net ||
           (b.guessChance || 0) - (a.guessChance || 0)
