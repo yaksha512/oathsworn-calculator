@@ -56,7 +56,7 @@
       grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
       gap: 16px;
     }
-    label {
+    label, .numeric {
       display: flex;
       flex-direction: column;
       gap: 8px;
@@ -268,7 +268,7 @@
     .numbers.pool {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
-    .pool label {
+    .pool .numeric {
       flex-direction: row;
       align-items: center;
       gap: 7px;
@@ -276,7 +276,7 @@
     .pool input {
       width: 100%;
     }
-    .pool label::before {
+    .pool .numeric::before {
       content: "";
       flex: none;
       width: clamp(22px, 6vw, 28px);
@@ -287,21 +287,53 @@
       display: block;
       margin-top: 10px;
     }
-    @media (max-width: 380px) {
-      .pool label {
+    .stepper { display: contents; }
+    .stepper button { display: none; }
+    @media (max-width: 740px), (pointer: coarse) {
+      .stepper {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(30px, 1fr) minmax(0, 1fr);
+        width: 100%;
+        background: #16181b;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+      }
+      .stepper button {
+        display: block;
+        background: transparent;
+        color: var(--accent);
+        margin: 0;
+        padding: 0;
+        height: 42px;
+        border: 0;
+        font-size: 21px;
+        touch-action: manipulation;
+      }
+      .stepper button:active { background: #34383d; }
+      #setup .stepper input, .pool .stepper input {
+        padding: 0;
+        border: none;
+        text-align: center;
+        appearance: textfield;
+        font-weight: bold;
+      }
+      .stepper input::-webkit-inner-spin-button { display: none; }
+      #setup.story .numbers label { font-size: 11px; }
+      .numbers.pool { gap: 7px; }
+      .pool .numeric {
         flex-direction: column;
       }
       .pool input {
         text-align: center;
       }
     }
-    .pool label:nth-child(1):before {
+    .pool .numeric:nth-child(1):before {
       background: #e7c64f;
     }
-    .pool label:nth-child(2):before {
+    .pool .numeric:nth-child(2):before {
       background: #e66a5e;
     }
-    .pool label:nth-child(3):before {
+    .pool .numeric:nth-child(3):before {
       background: #45484c;
       outline: 1px solid #888;
     }
@@ -318,7 +350,7 @@
         padding: 11px 12px;
         margin: 9px 0;
       }
-      #setup label {
+      #setup label, #setup .numeric {
         gap: 3px;
       }
       #setup input,
@@ -373,7 +405,7 @@
       #setup.story {
         grid-template-columns: repeat(3, minmax(0, 1fr));
       }
-      #setup.story .numbers label {
+      #setup.story .numeric {
         justify-content: flex-end;
         font-size: 11px;
       }
@@ -391,7 +423,7 @@
       select {
         font-size: 16px;
       }
-      label {
+      label, .numeric {
         min-width: 0;
         font-size: 12px;
       }
@@ -469,7 +501,19 @@
         line-height: 1.35;
       }
       .distributionPlot {
-        column-gap: 4px;
+        column-gap: 6px;
+      }
+      .hist span {
+        width: auto;
+        min-width: 1em;
+        text-align: left;
+      }
+      #hist .hist {
+        display: grid;
+        grid-template-columns: 1.8em 1fr 56px;
+      }
+      #hist:has(.outside) .hist {
+        grid-template-columns: 2.4em 1fr 56px;
       }
       .hist b {
         width: 56px;
@@ -611,36 +655,50 @@
         </label>
       </div>
       <div class="grid numbers">
-        <label id="deflabel"
-          ><span id="target">Enemy Armor</span
-          ><input id="def" type="number" min="1" max="100" value="5"
-        /></label>
-        <label
-          ><span id="hpLabel">Enemy HP</span><input id="hp" type="number" min="1" max="100" value="3"
-        /></label>
-        <label id="modifierLabel">Modifier (Added to total)<input id="mod" type="number" min="0" value="0"
-        /></label>
-        <label id="falconsLabel" hidden>Falcons on target<input id="falcons" type="number" min="0" value="1"
-        /></label>
-        <label
-          >Reroll tokens<input id="rr" type="number" min="0" max="10" value="1"
-        /></label>
-        <label
-          >Empower ×3 tokens<input
+        <div class="numeric" id="deflabel"
+          ><label for="def"><span id="target">Enemy Armor</span
+          ></label>
+          <input id="def" type="number" min="1" max="100" value="5"
+        />
+        </div>
+        <div class="numeric"
+          ><label for="hp"><span id="hpLabel">Enemy HP</span></label>
+          <input id="hp" type="number" min="1" max="100" value="3"
+        />
+        </div>
+        <div class="numeric" id="modifierLabel"><label for="mod">Modifier (Added to total)</label>
+          <input id="mod" type="number" min="0" value="0"
+        />
+        </div>
+        <div class="numeric" id="falconsLabel" hidden><label for="falcons">Falcons on target</label>
+          <input id="falcons" type="number" min="0" value="1"
+        />
+        </div>
+        <div class="numeric"
+          ><label for="rr">Reroll tokens</label>
+          <input id="rr" type="number" min="0" max="10" value="1"
+        />
+        </div>
+        <div class="numeric"
+          ><label for="emp">Empower ×3 tokens</label>
+          <input
             id="emp"
             type="number"
             min="0"
             max="10"
             value="1"
-        /></label>
-        <label hidden
-          >Empower ×3 tokens<input
+        />
+        </div>
+        <div class="numeric" hidden
+          ><label for="checkEmp">Empower ×3 tokens</label>
+          <input
             id="checkEmp"
             type="number"
             min="0"
             max="10"
             value="0"
-        /></label>
+        />
+        </div>
       </div>
     </section>
     <section class="panel">
@@ -656,33 +714,36 @@
       <div id="mightPool">
         <h2>Dice Pool</h2>
         <div class="grid numbers pool">
-          <label title="Yellow Might">
-            <input
+          <div class="numeric" title="Yellow Might">
+          <input
               aria-label="Yellow Might"
               id="y"
               type="number"
               min="0"
               max="10"
               value="0"
-          /></label>
-          <label title="Red Might">
-            <input
+          />
+        </div>
+          <div class="numeric" title="Red Might">
+          <input
               aria-label="Red Might"
               id="r"
               type="number"
               min="0"
               max="10"
               value="0"
-          /></label>
-          <label title="Black Might">
-            <input
+          />
+        </div>
+          <div class="numeric" title="Black Might">
+          <input
               aria-label="Black Might"
               id="b"
               type="number"
               min="0"
               max="10"
               value="0"
-          /></label>
+          />
+        </div>
         </div>
         <small>Enter available dice. The calculator chooses any subset plus up to 10 white dice.</small>
       </div>
@@ -1214,16 +1275,17 @@
       $("mightPool").hidden = check;
       $("checkHint").hidden = !check;
       $("roundHint").hidden = combat || check;
-      $("emp").closest("label").hidden = check;
-      $("checkEmp").closest("label").hidden = !check;
+      $("emp").closest(".numeric, label").hidden = check;
+      $("checkEmp").closest(".numeric, label").hidden = !check;
       for (const id of ["ability", "goal", "hp"])
-        $(id).closest("label").hidden = !combat;
+        $(id).closest(".numeric, label").hidden = !combat;
       $("outcomes").hidden = !combat;
       $("ability").disabled = !combat;
       const huntress = combat && $("ability").value === "huntress";
       $("setup").classList.toggle("huntress", huntress);
       $("modifierLabel").hidden = !combat || $("ability").value !== "normal";
       $("falconsLabel").hidden = $("rearLeapLabel").hidden = !huntress;
+      syncSteppers();
     }
     const numbers = document.querySelectorAll('main input[type="number"]');
     const modeValues = new Map();
@@ -1232,9 +1294,46 @@
     function fillBlank(field) {
       if (field.value === "" && !field.validity.badInput) field.value = "0";
     }
-    for (const field of numbers) {
-      field.addEventListener("blur", () => fillBlank(field));
+    const mobile = matchMedia("(max-width: 740px), (pointer: coarse)");
+    function syncSteppers() {
+      if (!mobile.matches) return;
+      for (const field of numbers) {
+        const min = Number(field.min);
+        const max = Number(field.max || Number.MAX_SAFE_INTEGER);
+        const value = field.valueAsNumber || 0;
+        const name = field.getAttribute("aria-label") || field.labels[0].textContent;
+        const [minus, plus] = field.parentElement.querySelectorAll("button");
+        minus.setAttribute("aria-label", "Decrease " + name);
+        plus.setAttribute("aria-label", "Increase " + name);
+        minus.disabled = field.disabled || value <= min;
+        plus.disabled = field.disabled || value >= max;
+      }
     }
+    for (const field of numbers) {
+      field.inputMode = "numeric";
+      field.addEventListener("input", syncSteppers);
+      field.addEventListener("blur", () => {
+        fillBlank(field);
+        syncSteppers();
+      });
+      const group = document.createElement("div");
+      group.className = "stepper";
+      field.replaceWith(group);
+      group.append(field);
+      for (const direction of [-1, 1]) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = direction < 0 ? "−" : "+";
+        button.setAttribute("aria-controls", field.id);
+        button.onclick = () => {
+          field.stepUp(direction);
+          field.dispatchEvent(new Event("input", { bubbles: true }));
+        };
+        if (direction < 0) group.prepend(button);
+        else group.append(button);
+      }
+    }
+    mobile.addEventListener("change", syncSteppers);
     $("mode").onchange = () => {
       const saved = new Map();
       for (const field of numbers) {
@@ -1308,7 +1407,7 @@
           "Too many pools. Reduce base dice or Empower budget.";
         return;
       }
-      const controls = document.querySelectorAll("main input,main select");
+      const controls = document.querySelectorAll("main input,main select,.stepper button");
       controls.forEach((el) => (el.disabled = true));
       $("run").disabled = true;
       $("results").hidden = true;

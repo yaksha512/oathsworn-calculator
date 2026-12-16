@@ -14,28 +14,55 @@ with sync_playwright() as pw:
         assert not page.locator("#optional").count()
         assert not page.locator("#extra,#policy,#spend").count()
         assert page.locator("#goal option").all_text_contents() == ["Maximize damage", "Deal at least 1 hp"]
-        assert page.get_by_label("Enemy Armor").is_visible()
-        assert page.get_by_label("Reroll tokens").is_visible()
-        assert page.get_by_label("Enemy HP").is_visible()
+        assert page.get_by_label("Enemy Armor", exact=True).is_visible()
+        assert page.get_by_label("Reroll tokens", exact=True).is_visible()
+        assert page.get_by_label("Enemy HP", exact=True).is_visible()
         assert page.locator(".pool input").count() == 3 and not page.locator("#w").count()
         assert page.inner_text("#advanced summary") == "Settings"
         assert page.inner_text("#run") == "Calculate optimal dice"
-        page.fill("#rr", "")
-        page.press("#rr", "Tab")
-        assert page.input_value("#rr") == "0"
-        page.fill("#def", "")
-        page.click("#run")
-        assert page.input_value("#def") == "0" and not page.is_visible("#results")
-        page.fill("#def", "7")
-        page.fill("#y", "2")
+        def set_number(selector, value):
+            if width > 740:
+                page.fill(selector, value)
+                return
+            assert page.is_editable(selector)
+            delta = int(value) - int(page.input_value(selector))
+            buttons = page.locator(f'button[aria-controls="{selector[1:]}"]')
+            for _ in range(abs(delta)):
+                buttons.nth(int(delta > 0)).click(timeout=2000)
+            assert page.input_value(selector) == value
+
+        if width <= 740:
+            set_number("#rr", "0")
+            assert page.get_by_role("button", name="Decrease Reroll tokens").is_disabled()
+            page.click("#y")
+            assert page.locator("#y").evaluate("el => el === document.activeElement && el.inputMode === 'numeric'")
+            page.fill("#y", "")
+            page.keyboard.type("10")
+            assert page.input_value("#y") == "10"
+            assert page.get_by_role("button", name="Increase Yellow Might").is_disabled()
+            set_number("#y", "9")
+            page.fill("#def", "12")
+            set_number("#def", "13")
+            page.fill("#def", "1")
+            assert page.get_by_role("button", name="Decrease Enemy Armor").is_disabled()
+        else:
+            assert not page.locator(".stepper button:visible").count()
+            page.fill("#rr", "")
+            page.press("#rr", "Tab")
+            assert page.input_value("#rr") == "0"
+            page.fill("#def", "")
+            page.click("#run")
+            assert page.input_value("#def") == "0" and not page.is_visible("#results")
+        set_number("#def", "7")
+        set_number("#y", "2")
         page.select_option("#mode", "check")
         assert page.input_value("#def") == "5" and page.input_value("#rr") == "1"
-        page.fill("#def", "4")
-        page.fill("#rr", "3")
+        set_number("#def", "4")
+        set_number("#rr", "3")
         page.select_option("#mode", "round")
         assert page.input_value("#y") == "0" and page.input_value("#def") == "5"
-        page.fill("#y", "1")
-        page.fill("#def", "6")
+        set_number("#y", "1")
+        set_number("#def", "6")
         for mode, armor, rerolls in [("combat","7","0"),("check","4","3"),("round","6","1")]:
             page.select_option("#mode", mode)
             assert page.input_value("#def") == armor and page.input_value("#rr") == rerolls
@@ -68,11 +95,11 @@ with sync_playwright() as pw:
             assert page.is_visible("#roundRisk") == (page.input_value("#mode") == "round")
             return page.inner_text("#stats")
 
-        page.fill("#emp", "0")
+        set_number("#emp", "0")
         assert page.inner_text("#mightPool h2") == "Dice Pool"
         for color in ("Yellow", "Red", "Black"):
             assert page.get_by_role("spinbutton", name=color + " Might").is_visible()
-        assert not page.inner_text(".pool").strip()
+        assert page.locator(".pool button:visible").count() == (6 if width <= 740 else 0)
         standard = run()
         if width <= 740:
             stats = page.locator("#stats > div")
@@ -99,7 +126,7 @@ with sync_playwright() as pw:
         page.select_option("#ability", "normal")
         assert run() == standard
         assert page.locator("#rows tr").count() == 11
-        page.fill("#emp", "1")
+        set_number("#emp", "1")
         page.select_option("#ability", "ps")
         run()
         assert page.locator("#prediction, #predictionLabel").count() == 0
@@ -119,7 +146,7 @@ with sync_playwright() as pw:
         assert rates.endswith("After reroll(s) " + page.locator("#stats .big").nth(1).inner_text())
         assert float(rates.split()[3].rstrip("%")) > float(rates.split()[-1].rstrip("%"))
         page.select_option("#goal", "hit")
-        page.fill("#rr", "0")
+        set_number("#rr", "0")
         run()
         check_predictions()
         page.locator("#rows tr").filter(has_text="Predict hit").first.click()
@@ -127,7 +154,7 @@ with sync_playwright() as pw:
         rates = page.inner_text("#missRates").split()
         assert rates[3] == rates[-1], rates
         page.select_option("#goal", "avg")
-        page.fill("#rr", "1")
+        set_number("#rr", "1")
         page.select_option("#ability", "qt")
         run()
         assert page.is_hidden("#missRates")
@@ -160,15 +187,15 @@ with sync_playwright() as pw:
         assert not page.is_visible("#objective")
         assert not page.is_visible("#outcomes")
         assert page.is_hidden("#guessHeader")
-        page.fill("#checkEmp","1")
+        set_number("#checkEmp","1")
         run()
         assert page.locator("#rows .d3").count()
-        page.fill("#checkEmp","0")
+        set_number("#checkEmp","0")
         page.select_option("#mode","round")
         assert page.inner_text("#target") == "Enemy Armor"
         assert not page.locator("#hp:visible,#ability:visible,#goal:visible").count()
-        page.fill("#emp","0")
-        page.fill("#y","1")
+        set_number("#emp","0")
+        set_number("#y","1")
         run()
         assert not page.is_visible("#outcomes")
         assert "Chance of losing HP" in page.inner_text("#roundRisk")
@@ -182,18 +209,18 @@ with sync_playwright() as pw:
         run()
         assert not page.locator("#rows .d1").count()
         page.select_option("#mode", "combat")
-        page.fill("#y","0")
+        set_number("#y","0")
         page.select_option("#ability", "normal")
-        page.fill("#emp", "0")
+        set_number("#emp", "0")
         assert run() == standard
         page.select_option("#mode", "check")
         run()
         assert page.locator("#rows tr").count() == 10
         page.select_option("#mode", "combat")
-        page.fill("#y", "1")
-        page.fill("#def", "2")
-        page.fill("#hp", "6")
-        page.fill("#rr", "0")
+        set_number("#y", "1")
+        set_number("#def", "2")
+        set_number("#hp", "6")
+        set_number("#rr", "0")
         run()
         assert page.locator("#stats .big").nth(2).inner_text() == "4.00"
         assert page.locator("#rows tr").first.locator("td").nth(3).inner_text() == "4.00"
@@ -212,14 +239,14 @@ with sync_playwright() as pw:
         page.locator("#rows tr").nth(1).click()
         assert page.locator("#stats .big").all_text_contents() == page.locator("#rows .selected td:not(:first-child)").all_text_contents()
         assert page.locator("#summary strong").last.inner_text() == page.locator("#hist b").first.inner_text()
-        page.fill("#hp", "1")
+        set_number("#hp", "1")
         run()
         assert page.locator("#hist span").all_text_contents() == ["0","1"]
-        page.fill("#hp", "6")
+        set_number("#hp", "6")
         page.select_option("#ability", "bs")
         assert page.inner_text("#ability option:checked") == "Avi · Backstab (Rear)"
         for color in ("y", "r", "b"):
-            page.fill("#" + color, "2")
+            set_number("#" + color, "2")
         for goal, badge in (("avg", "Highest Avg"), ("hit", "Missing Minimized")):
             page.select_option("#goal", goal)
             run()
@@ -232,14 +259,14 @@ with sync_playwright() as pw:
         assert page.locator("#setup .numbers input:visible").evaluate_all(
             "fields => fields.map(f => f.id)") == ["def", "hp", "mod", "rr", "emp"]
         for color in ("y", "r", "b"):
-            page.fill("#" + color, "0")
-        page.fill("#mod", "2")
+            set_number("#" + color, "0")
+        set_number("#mod", "2")
         run()
         assert page.locator("#stats .big").first.inner_text() == "100.00%"
         page.select_option("#ability", "huntress")
         assert page.is_hidden("#mod") and page.is_visible("#falcons")
         assert not page.is_checked("#rearLeap")
-        page.fill("#falcons", "2")
+        set_number("#falcons", "2")
         run()
         assert "Empowered ×2" in page.inner_text("#best")
         assert not page.locator("#rows td:first-child small").count()
@@ -250,8 +277,8 @@ with sync_playwright() as pw:
         assert "Empowered ×4" in page.inner_text("#best")
         assert not page.locator("#rows td:first-child small").count()
         assert page.locator("#rows .d3").count()
-        page.fill("#emp", "1")
-        page.fill("#rr", "1")
+        set_number("#emp", "1")
+        set_number("#rr", "1")
         run()
         assert "2B" in page.inner_text("#rows")
         for mode in ("check", "round"):
