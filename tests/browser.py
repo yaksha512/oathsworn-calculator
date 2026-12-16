@@ -46,7 +46,15 @@ with sync_playwright() as pw:
             page.fill("#def", "1")
             assert page.get_by_role("button", name="Decrease Enemy Armor").is_disabled()
         else:
-            assert not page.locator(".stepper button:visible").count()
+            assert not page.locator("#setup .stepper button:visible").count()
+            for name, field in zip(("Yellow", "Red", "Black"), ("#y", "#r", "#b")):
+                page.fill(field, "9")
+                plus = page.get_by_role("button", name="Increase " + name + " Might")
+                plus.click()
+                assert page.input_value(field) == "10" and plus.is_disabled()
+                page.get_by_role("button", name="Decrease " + name + " Might").click()
+                assert page.input_value(field) == "9"
+                page.fill(field, "0")
             page.fill("#rr", "")
             page.press("#rr", "Tab")
             assert page.input_value("#rr") == "0"
@@ -89,6 +97,7 @@ with sync_playwright() as pw:
             if page.input_value("#mode") != "combat":
                 expected = ["Success Rate", "Empowers", "Avg Rerolls"]
                 assert page.is_hidden("#autoFailHeader")
+                assert page.inner_text("#averageHeader") == "Avg Total"
                 assert not page.locator('#rows [data-label="Auto-Fail Rate"]').count()
                 assert page.locator("#stats small").all_text_contents() == expected
                 assert page.locator("#rows tr").first.locator("td").count() == 5
@@ -99,14 +108,13 @@ with sync_playwright() as pw:
         assert page.inner_text("#mightPool h2") == "Dice Pool"
         for color in ("Yellow", "Red", "Black"):
             assert page.get_by_role("spinbutton", name=color + " Might").is_visible()
-        assert page.locator(".pool button:visible").count() == (6 if width <= 740 else 0)
+        assert page.locator(".pool button:visible").count() == 6
         def check_attack_columns(prediction=False):
             row = page.locator("#rows .selected")
             assert row.locator("td:visible").count() == (3 + prediction if width <= 740 else 6)
-            if width <= 740:
-                assert row.locator(".mobileDamage").inner_text() == page.locator("#summary strong").first.inner_text()
-                if prediction:
-                    assert row.locator(".mobileGuess").inner_text().lower() in ("hit", "miss")
+            assert row.locator('[data-label="Avg Damage"]').inner_text() == page.locator("#summary strong").first.inner_text()
+            if width <= 740 and prediction:
+                assert row.locator(".mobileGuess").inner_text().lower() in ("hit", "miss")
 
         standard = run()
         check_attack_columns()
@@ -184,7 +192,8 @@ with sync_playwright() as pw:
             assert row.locator("td:visible").count() == (4 if width <= 740 else 7)
             guess = row.locator("small").inner_text()
             rate = row.locator(".guessRate").inner_text()
-            assert page.inner_text("#summary") == "Expected Damage: " + row.locator('[data-label="Avg Total"]').inner_text()
+            assert page.inner_text("#summary") == "Expected Damage: " + page.locator("#stats .big").nth(2).inner_text()
+            assert float(row.locator('[data-label="Avg Damage"]').inner_text()) <= int(page.input_value("#hp"))
             gold = page.locator("#hist .accepted b").all_text_contents()
             assert abs(sum(float(v[:-1]) for v in gold) - float(rate[:-1])) < 0.04
             assert re.fullmatch(r"Predict \d+ drawn dmg", guess)
@@ -259,13 +268,13 @@ with sync_playwright() as pw:
         set_number("#rr", "0")
         run()
         assert page.locator("#stats .big").nth(2).inner_text() == "4.00"
-        assert page.locator("#rows tr").first.locator("td").nth(3).inner_text() == "4.00"
+        assert page.locator("#rows tr").first.locator("td").nth(3).inner_text() == "1.84"
         assert page.locator("#rows tr").first.locator(".dice").all_text_contents() == ["3W","1Y"]
         assert page.locator("#stats .big").all_text_contents()[-2:] == ["0", "0"]
         assert page.inner_text("#poolTitle") == "Optimal Strategy"
         assert page.inner_text("#distribution") == "Damage Distribution"
         assert page.inner_text("#damageAxis") == "Damage dealt"
-        labels = ["Success Rate", "Auto-Fail Rate", "Avg Total", "Empowers", "Avg Rerolls"]
+        labels = ["Success Rate", "Auto-Fail Rate", "Avg Damage", "Empowers", "Avg Rerolls"]
         assert page.locator("#stats small").all_text_contents() == [*labels[:2], "Average Total", *labels[3:]]
         assert page.inner_text("#objective") == "Highest Avg"
         assert "Chance of 0 damage" in page.inner_text("#summary")
@@ -273,7 +282,9 @@ with sync_playwright() as pw:
         assert page.locator("th:not([hidden])").all_text_contents() == ["Dice Combination", *labels]
         assert page.locator("#summary strong").all_text_contents() == ["1.84", "2", "40.74%"]
         page.locator("#rows tr").nth(1).click()
-        assert page.locator("#stats .big").all_text_contents() == page.locator("#rows .selected td[data-label]").all_text_contents()
+        selected = page.locator("#stats .big").all_text_contents()
+        selected[2] = page.locator("#summary strong").first.inner_text()
+        assert selected == page.locator("#rows .selected td[data-label]").all_text_contents()
         assert page.locator("#summary strong").last.inner_text() == page.locator("#hist b").first.inner_text()
         if width <= 740:
             label = page.locator("#hist span").first.bounding_box()

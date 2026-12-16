@@ -298,37 +298,49 @@
       display: block;
       margin-top: 10px;
     }
-    .stepper { display: contents; }
-    .stepper button { display: none; }
+    .stepper {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(30px, 1fr) minmax(0, 1fr);
+      width: 100%;
+      background: #16181b;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+    .stepper button {
+      display: block;
+      background: transparent;
+      color: var(--accent);
+      margin: 0;
+      padding: 0;
+      height: 42px;
+      border: 0;
+      font-size: 21px;
+      touch-action: manipulation;
+    }
+    .stepper button:active { background: #34383d; }
+    .pool .stepper input {
+      padding: 0;
+      border: none;
+      text-align: center;
+      appearance: textfield;
+      font-weight: bold;
+    }
+    .pool .stepper input::-webkit-inner-spin-button { display: none; }
+    @media (min-width: 741px) and (not (pointer: coarse)) {
+      #setup .stepper { display: contents; }
+      #setup .stepper button { display: none; }
+      .pool .stepper { grid-template-columns: 44px 1fr 44px; }
+      .pool .stepper button:hover:not(:disabled) { background: #34383d; }
+    }
     @media (max-width: 740px), (pointer: coarse) {
-      .stepper {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(30px, 1fr) minmax(0, 1fr);
-        width: 100%;
-        background: #16181b;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-      }
-      .stepper button {
-        display: block;
-        background: transparent;
-        color: var(--accent);
-        margin: 0;
-        padding: 0;
-        height: 42px;
-        border: 0;
-        font-size: 21px;
-        touch-action: manipulation;
-      }
-      .stepper button:active { background: #34383d; }
-      #setup .stepper input, .pool .stepper input {
+      #setup .stepper input {
         padding: 0;
         border: none;
         text-align: center;
         appearance: textfield;
         font-weight: bold;
       }
-      .stepper input::-webkit-inner-spin-button { display: none; }
+      #setup .stepper input::-webkit-inner-spin-button { display: none; }
       #setup.story .numbers label { font-size: 11px; }
       .numbers.pool { gap: 7px; }
       .pool .numeric {
@@ -489,7 +501,19 @@
       margin-top: 18px;
       grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
     }
-    .compactHead, .mobileGuess, .mobileDamage {
+    @media (min-width: 741px) {
+      #stats {
+        grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+        border-top: 1px solid var(--line);
+        padding-top: 12px;
+        margin-top: 12px;
+      }
+      #stats .big { font-size: 22px; font-weight: 600; }
+      #best > .dice:first-child { margin-left: 0; }
+    }
+    .compactHead, .mobileGuess {
       display: none;
     }
     #rows tr:focus-visible {
@@ -689,9 +713,9 @@
         display: flex;
         gap: 3px;
       }
-      .compact #rows td[data-label]:not([data-label="Success Rate"]):not(.guessRate),
+      .compact #rows td[data-label]:where(:not([data-label="Success Rate"], .guessRate)),
       .compact #rows td:first-child div { display: none; }
-      .attack #rows .mobileDamage { display: block; }
+      .compact.attack #rows td[data-label="Avg Damage"] { display: block; }
       .compact #rows .mobileGuess {
         text-transform: capitalize;
         display: block;
@@ -883,7 +907,7 @@
                 <th id="guessHeader" hidden>Correct Answer</th>
                 <th>Success Rate</th>
                 <th id="autoFailHeader">Auto-Fail Rate</th>
-                <th>Avg Total</th>
+                <th id="averageHeader">Avg Total</th>
                 <th>Empowers</th>
                 <th>Avg Rerolls</th>
               </tr>
@@ -1404,8 +1428,9 @@
     }
     const mobile = matchMedia("(max-width: 740px), (pointer: coarse)");
     function syncSteppers() {
-      if (!mobile.matches) return;
+
       for (const field of numbers) {
+        if (!mobile.matches && !field.closest(".pool")) continue;
         const min = Number(field.min);
         const max = Number(field.max || Number.MAX_SAFE_INTEGER);
         const value = field.valueAsNumber || 0;
@@ -1558,6 +1583,10 @@
       $("successLabel").textContent = o.mode === "combat" ? "Success" : "Success Rate";
       $("guessHeader").hidden = o.ability !== "qt";
       $("autoFailHeader").hidden = o.mode !== "combat";
+      $("averageHeader").textContent = o.mode === "combat" ? "Avg Damage" : "Avg Total";
+      $("averageHeader").title = o.mode !== "combat" ? "Average roll total"
+        : o.ability === "qt" ? "Average HP lost by the priority target after Armor"
+        : "Average HP lost after Armor, capped at Enemy HP";
       $("rows").innerHTML = final
         .map(
           (c, i) =>
@@ -1567,8 +1596,9 @@
             ${values(c, o)
               .map((v, i) => i === 1 && o.mode !== "combat"
                 ? ""
-                : `<td data-label="${metrics[i]}">${v}</td>` +
-                  (attack && i === 2 ? `<td class="mobileDamage" aria-label="Average damage ${c.avg.toFixed(2)}">${c.avg.toFixed(2)}</td>` : ""))
+                : i === 2 && o.mode === "combat"
+                  ? `<td data-label="Avg Damage">${c.avg.toFixed(2)}</td>`
+                  : `<td data-label="${metrics[i]}">${v}</td>`)
               .join("")}</tr>`,
         )
         .join("");
