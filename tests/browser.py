@@ -49,7 +49,8 @@ with sync_playwright() as pw:
             pool = page.locator(".pool .numeric")
             boxes = [item.bounding_box() for item in pool.all()]
             assert all(b["x"] - a["x"] - a["width"] >= 32 for a, b in zip(boxes, boxes[1:]))
-            assert all(item.bounding_box()["width"] <= 210 for item in pool.locator(".stepper").all())
+            container = page.locator(".numbers.pool").bounding_box()
+            assert abs(boxes[-1]["x"] + boxes[-1]["width"] - container["x"] - container["width"]) < 1
             assert page.locator("#setup .stepper button:visible").count() == 10
             for field in ("def", "hp", "mod", "rr", "emp"):
                 entry = page.locator("#" + field)
