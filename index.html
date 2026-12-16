@@ -158,6 +158,27 @@
       height: 100%;
       background: var(--accent);
     }
+    .distributionPlot {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      column-gap: 12px;
+    }
+    #damageAxis {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      white-space: nowrap;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .hist.outside .bar i {
+      background: #929ba5;
+    }
+    .hist.accepted span {
+      color: var(--accent);
+      font-weight: 700;
+    }
     .hist {
       display: flex;
       align-items: center;
@@ -165,7 +186,8 @@
       margin: 9px 0;
     }
     .hist span {
-      width: 55px;
+      width: 32px;
+      text-align: right;
     }
     .hist b {
       width: 70px;
@@ -446,7 +468,14 @@
         margin: 5px 0 9px;
         line-height: 1.35;
       }
+      .distributionPlot {
+        column-gap: 4px;
+      }
+      .hist b {
+        width: 56px;
+      }
       .hist {
+        gap: 8px;
         margin: 4px 0;
         font-size: 13px;
       }
@@ -519,6 +548,12 @@
         grid-column: 1 / -1;
         text-align: left;
       }
+      #rows tr:has(.guessRate) td:first-child {
+        grid-column: 1 / 3;
+      }
+      #rows td.guessRate {
+        align-self: center;
+      }
       #rows td[data-label]::before {
         content: attr(data-label);
         display: block;
@@ -581,7 +616,7 @@
           ><input id="def" type="number" min="1" max="100" value="5"
         /></label>
         <label
-          >Enemy HP<input id="hp" type="number" min="1" max="100" value="3"
+          ><span id="hpLabel">Enemy HP</span><input id="hp" type="number" min="1" max="100" value="3"
         /></label>
         <label id="modifierLabel">Modifier (Added to total)<input id="mod" type="number" min="0" value="0"
         /></label>
@@ -678,8 +713,11 @@
         <div id="roundRisk" hidden>Chance of losing HP: <strong id="riskValue"></strong></div>
       </div>
       <div class="panel" id="outcomes">
-        <h2><span id="distribution">Roll Distribution</span></h2>
-        <div id="hist"></div>
+        <h2><span id="distribution">Damage Distribution</span></h2>
+        <div class="distributionPlot">
+          <span id="damageAxis">Damage dealt</span>
+          <div id="hist"></div>
+        </div>
         <div id="summary"></div>
       </div>
       <div class="panel">
@@ -693,6 +731,7 @@
             <thead>
               <tr>
                 <th>Dice Combination</th>
+                <th id="guessHeader" hidden>Correct Answer</th>
                 <th>Success Rate</th>
                 <th id="autoFailHeader">Auto-Fail Rate</th>
                 <th>Avg Total</th>
@@ -759,8 +798,11 @@
       </p>
       <p>
         Quill Throw attacks up to three different enemies in range 2 with one
-        shared roll. Results cover the entered target. Predict drawn damage
-        before the attack, excluding modifiers and Armor. Within ±2, pay 4
+        shared roll. Enter Armor and HP for one priority target to rank attacks.
+        Gold bars show totals within ±2 of the prediction. Quill Throw’s
+        Expected Damage is the average before Armor and the HP cap, with
+        misses counted as zero. Predict drawn damage
+        before the attack, excluding modifiers and Armor. Correct Answer shows the chance of earning the discount. Within ±2, pay 4
         Animus instead of 5. The best sampled prediction minimizes expected cost
         for each pool. The calculator assumes the final roll after rerolls
         determines the prediction and an automatic miss earns no discount.
@@ -768,8 +810,8 @@
       </p>
       <p>
         Average Total is the mean attack damage before Armor and the HP cap, or the
-        roll total in story modes. Automatic misses count as zero. Expected
-        Damage is HP lost after Armor, capped at Enemy HP. Auto-Fail counts two
+        roll total in story modes. Automatic misses count as zero. For other
+        attacks, Expected Damage is HP lost after Armor, capped at Enemy HP. Auto-Fail counts two
         or more initial blanks after rerolls. Zero damage also includes hits
         below Armor. Empowers shows tokens committed and Average Rerolls shows the mean number of
         paid tokens after modeled refunds.
@@ -1035,6 +1077,7 @@
         guess,
         animus: 5 - guessHits / n,
         guessChance: guessHits / n,
+        draws: o.ability === "qt" ? draws : undefined,
         hit: hit / n,
         miss: miss / n,
         raw: raw / n,
@@ -1047,7 +1090,6 @@
       };
     }
     const pct = (x) => (100 * x).toFixed(2) + "%",
-      num = (x) => x.toFixed(3),
       dice = (p) =>
         p
           .map((n, i) =>
@@ -1057,17 +1099,19 @@
     function score(c, o) {
       return o.mode !== "combat" || o.goal === "hit" ? c.hit : c.avg;
     }
-    function predictionText(c, o) {
+    function predictionText(c, o, showDetails) {
+      if (o.ability === "qt")
+        return showDetails
+          ? `Predict ${c.guess} drawn damage · Correct guess ${pct(c.guessChance)}`
+          : `Predict ${c.guess} drawn dmg`;
       if (o.ability === "huntress")
         return (o.rearLeap ? "Rear Leap Attack" : o.falcons ? "Huntress" : "Leap Attack") +
           (o.extra ? ` · Empowered ×${o.extra}` : "");
       return o.ability === "ps"
         ? `Predict ${c.pred}`
-        : o.ability === "qt"
-          ? `Predict ${c.guess} drawn damage · ${num(c.animus)} Animus`
-          : o.ability === "bs"
-            ? "Rear · Empowered ×5"
-            : "";
+        : o.ability === "bs"
+          ? "Rear · Empowered ×5"
+          : "";
     }
     const metrics = [
       "Success Rate",
@@ -1088,11 +1132,34 @@
     }
     function combination(c, o, showDetails = false) {
       if (!showDetails && o.ability !== "ps" && o.ability !== "qt") return dice(c.pool);
-      const prediction = predictionText(c, o);
+      const prediction = predictionText(c, o, showDetails);
       return (
         dice(c.pool) +
         (prediction ? `<div><small>${prediction}</small></div>` : "")
       );
+    }
+    function damageBins(c, o) {
+      if (o.ability !== "qt") {
+        return c.hist.map((p, i) => ({
+          label: i === 12 && o.hp > 12 ? "12+" : String(i), p,
+        }));
+      }
+      // Keep misses separate from qualifying zero rolls and group only
+      // critical totals beyond the prediction window.
+      const cutoff = Math.max(12, c.guess + 3);
+      const counts = Array(cutoff + 1).fill(0);
+      for (const [total, count] of c.draws)
+        counts[Math.min(total, cutoff)] += count;
+      const bins = [{ label: "Miss", p: c.miss, style: "outside" }];
+      counts.forEach((count, total) => {
+        if (!count) return;
+        bins.push({
+          label: total === cutoff ? total + "+" : String(total),
+          p: count / c.n,
+          style: Math.abs(total - c.guess) <= 2 ? "accepted" : "outside",
+        });
+      });
+      return bins;
     }
     function show(c, o, ranked) {
       $("poolTitle").textContent =
@@ -1119,7 +1186,9 @@
       $("roundRisk").hidden = o.mode !== "round";
       if (o.mode === "round") $("riskValue").textContent = pct(c.hist[0]);
       if (o.mode !== "combat") return;
-      const summary = [
+      const quill = o.ability === "qt";
+      $("damageAxis").textContent = quill ? "Damage drawn" : "Damage dealt";
+      const summary = quill ? [["Expected Damage", c.raw.toFixed(2)]] : [
         ["Expected Damage", c.avg.toFixed(2)],
         ["Armor", o.def],
         ["Chance of 0 damage", pct(c.hist[0])],
@@ -1129,10 +1198,9 @@
           ([name, value]) => `<span>${name}: <strong>${value}</strong></span>`,
         )
         .join("");
-      $("hist").innerHTML = c.hist
-        .map(
-          (p, i) =>
-            `<div class="hist"><span>${i === c.hist.length - 1 && o.hp > 12 ? i + "+ HP" : i + " HP"}</span><div class="bar"><i style="width:${100 * p}%"></i></div><b>${pct(p)}</b></div>`,
+      $("hist").innerHTML = damageBins(c, o)
+        .map(({ label, p, style = "" }) =>
+          `<div class="hist ${style}"><span${style === "accepted" ? ' aria-label="' + label + ' in prediction range"' : ""}>${label}</span><div class="bar"><i style="width:${100 * p}%"></i></div><b>${pct(p)}</b></div>`,
         )
         .join("");
     }
@@ -1140,7 +1208,9 @@
       let combat = $("mode").value === "combat";
       $("setup").classList.toggle("story", !combat);
       const check = $("mode").value === "check";
-      $("target").textContent = check ? "Check difficulty" : "Enemy Armor";
+      const quill = combat && $("ability").value === "qt";
+      $("target").textContent = check ? "Check difficulty" : quill ? "Priority Target Armor" : "Enemy Armor";
+      $("hpLabel").textContent = quill ? "Priority Target HP" : "Enemy HP";
       $("mightPool").hidden = check;
       $("checkHint").hidden = !check;
       $("roundHint").hidden = combat || check;
@@ -1274,14 +1344,14 @@
         }
         rankPools(final, o);
       }
+      $("guessHeader").hidden = o.ability !== "qt";
       $("autoFailHeader").hidden = o.mode !== "combat";
       $("rows").innerHTML = final
         .map(
           (c, i) =>
-            `<tr tabindex="0" class="${i === 0 ? "selected" : ""}" style="cursor:pointer"><td>${combination(c, o)}</td>${values(
-              c,
-              o,
-            )
+            `<tr tabindex="0" class="${i === 0 ? "selected" : ""}" style="cursor:pointer"><td>${combination(c, o)}</td>
+            ${o.ability === "qt" ? `<td class="guessRate" data-label="Correct Answer">${pct(c.guessChance)}</td>` : ""}
+            ${values(c, o)
               .map((v, i) => i === 1 && o.mode !== "combat"
                 ? ""
                 : `<td data-label="${metrics[i]}">${v}</td>`)
