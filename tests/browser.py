@@ -24,7 +24,7 @@ with sync_playwright() as pw:
             if width > 740:
                 page.fill(selector, value)
                 return
-            assert not page.is_editable(selector)
+            assert page.is_editable(selector)
             delta = int(value) - int(page.input_value(selector))
             buttons = page.locator(f'button[aria-controls="{selector[1:]}"]')
             for _ in range(abs(delta)):
@@ -34,9 +34,16 @@ with sync_playwright() as pw:
         if width <= 740:
             set_number("#rr", "0")
             assert page.get_by_role("button", name="Decrease Reroll tokens").is_disabled()
-            set_number("#y", "10")
+            page.click("#y")
+            assert page.locator("#y").evaluate("el => el === document.activeElement && el.inputMode === 'numeric'")
+            page.fill("#y", "")
+            page.keyboard.type("10")
+            assert page.input_value("#y") == "10"
             assert page.get_by_role("button", name="Increase Yellow Might").is_disabled()
-            set_number("#def", "1")
+            set_number("#y", "9")
+            page.fill("#def", "12")
+            set_number("#def", "13")
+            page.fill("#def", "1")
             assert page.get_by_role("button", name="Decrease Enemy Armor").is_disabled()
         else:
             assert not page.locator(".stepper button:visible").count()
