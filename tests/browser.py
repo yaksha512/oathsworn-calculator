@@ -114,8 +114,8 @@ with sync_playwright() as pw:
             stats = page.locator("#stats > div")
             empower, reroll = [stats.nth(i).bounding_box() for i in (3, 4)]
             assert stats.nth(3).evaluate("el => getComputedStyle(el).borderTopWidth") == "0px"
-            assert empower["y"] == reroll["y"] > stats.nth(1).bounding_box()["y"]
-            assert reroll["x"] >= empower["x"] + empower["width"]
+            assert reroll["y"] > empower["y"] > stats.nth(1).bounding_box()["y"]
+            assert empower["x"] == reroll["x"]
         padding = page.locator("#rows td:last-child").first.evaluate("el => getComputedStyle(el).paddingRight")
         assert padding == ("24px" if width > 740 else "0px")
         assert all(len(v.partition(".")[2]) <= 2 for v in page.locator("#rows td:last-child").all_text_contents())
@@ -151,6 +151,9 @@ with sync_playwright() as pw:
         page.locator("#rows tr").filter(has_text="Predict miss").first.click()
         assert "Predict miss" in page.inner_text("#best")
         check_attack_columns(True)
+        if width <= 740:
+            assert page.locator("#best .prediction small").evaluate(
+                "el => getComputedStyle(el).color === getComputedStyle(document.querySelector('#rows .mobileGuess')).color")
         assert "Predict miss" in page.text_content("#rows .selected")
         rates = page.inner_text("#missRates")
         assert rates.startswith("Initial miss chance ")
@@ -204,7 +207,7 @@ with sync_playwright() as pw:
         def check_mobile_dice_layout():
             if width > 740:
                 return
-            for dice, stats in [("#best", "#stats > div"),
+            for dice, stats in [("#best", "#stats > div:first-child"),
                                 ("#rows tr:first-child td:first-child", "#rows tr:first-child td[data-label]:visible")]:
                 box = page.locator(dice).bounding_box()
                 cells = [cell.bounding_box() for cell in page.locator(stats).all()]
@@ -226,6 +229,7 @@ with sync_playwright() as pw:
         run()
         assert not page.is_visible("#outcomes")
         assert "Chance of losing HP" in page.inner_text("#roundRisk")
+        assert page.locator("#rows tr:first-child td:visible").count() == (2 if width <= 740 else 5)
         for i in (0, 1):
             page.locator("#rows tr").nth(i).click()
             success = float(page.locator("#stats .big").first.inner_text().rstrip("%"))
@@ -266,6 +270,10 @@ with sync_playwright() as pw:
         page.locator("#rows tr").nth(1).click()
         assert page.locator("#stats .big").all_text_contents() == page.locator("#rows .selected td[data-label]").all_text_contents()
         assert page.locator("#summary strong").last.inner_text() == page.locator("#hist b").first.inner_text()
+        if width <= 740:
+            label = page.locator("#hist span").first.bounding_box()
+            bar = page.locator("#hist .bar").first.bounding_box()
+            assert bar["x"] - label["x"] < 20
         set_number("#hp", "1")
         run()
         assert page.locator("#hist span").all_text_contents() == ["0","1"]
@@ -277,6 +285,17 @@ with sync_playwright() as pw:
         for goal, badge in (("avg", "Highest Avg"), ("hit", "Missing Minimized")):
             page.select_option("#goal", goal)
             run()
+            sizes = page.locator("#results .dice").evaluate_all(
+                "els => new Set(els.map(e => e.offsetWidth + 'x' + e.offsetHeight)).size")
+            assert sizes == 1
+            if width <= 740:
+                four = page.locator("#rows td:has(.dicePair)").first
+                for viewport, wraps in [(320, True), (390, False)]:
+                    page.set_viewport_size({"width": viewport, "height": 850})
+                    a, b, c, d = [die.bounding_box() for die in four.locator(".dice").all()]
+                    assert a["y"] == b["y"] and c["y"] == d["y"]
+                    assert (a["y"] < c["y"]) == wraps
+                page.set_viewport_size({"width": width, "height": 850})
             assert page.locator("#best .dice").all_text_contents() == (["3B"] if goal == "avg" else ["2B"])
             page.locator("#rows tr").nth(1).click()
             assert page.is_visible("#objective") and page.inner_text("#objective") == badge
