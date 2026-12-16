@@ -93,8 +93,12 @@
       font-weight: 700;
     }
     .dice {
-      display: inline-block;
-      padding: 5px 9px;
+      display: inline-grid;
+      place-items: center;
+      vertical-align: middle;
+      width: 44px;
+      height: 30px;
+      white-space: nowrap;
       border-radius: 6px;
       margin: 3px;
       color: #181818;
@@ -463,6 +467,10 @@
       font-size: 12px;
       font-weight: 600;
     }
+    #best .prediction small {
+      color: var(--accent);
+      font-weight: 600;
+    }
     #stats {
       margin-top: 18px;
       grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
@@ -489,15 +497,35 @@
       .strategy-heading {
         margin-bottom: 5px;
       }
+      #results > .panel:first-child {
+        padding-block: 6px;
+        font-size: 12px;
+        line-height: 1.45;
+        font-variant-numeric: tabular-nums;
+      }
+      #results .strategy-heading h2 { font-size: 16px; }
       #objective {
-        font-size: 11px;
-        padding: 3px 6px;
+        background: none;
+        color: var(--muted);
+        font-weight: 400;
+        padding: 0;
       }
       #results .dice {
-        padding: 3px 7px;
-        margin: 1px 3px 1px 0;
-        font-size: 13px;
+        width: 32px;
+        height: 26px;
+        flex: none;
+        margin: 0;
+        font-size: 12px;
       }
+      #best {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 3px;
+      }
+      #best > div { margin-left: auto; }
+      #best small, #missRates, #stats small { font-size: inherit; }
+      #missRates:not([hidden]) { display: block; margin-top: 4px; }
       #results p {
         font-size: 12px;
         margin: 5px 0 9px;
@@ -538,28 +566,27 @@
         font-size: 12px;
       }
       #stats {
+        display: grid;
+        grid-template-columns: 1fr;
         margin-top: 6px;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 5px 4px;
-        text-align: center;
+        border-top: 1px solid var(--line);
+        padding-top: 4px;
+        gap: 2px;
       }
-      #results[data-mode="combat"] #stats {
-        grid-template-columns: repeat(6, minmax(0, 1fr));
+      #stats > div, #roundRisk:not([hidden]) {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
       }
-      #results[data-mode="combat"] #stats > div {
-        grid-column: span 2;
+      #stats .big, #riskValue {
+        font-size: inherit;
+        font-weight: 600;
+        color: var(--text, white);
       }
-      #results[data-mode="combat"] #stats > div:nth-last-child(-n + 2) {
-        grid-column: span 3;
-      }
-      #results[data-mode="round"] #stats {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-      }
-      #stats small {
-        font-size: clamp(11px, 3vw, 13px);
-      }
-      #stats .big {
-        font-size: clamp(18px, 5.6vw, 26px);
+      #roundRisk {
+        margin-top: 2px;
+        font-size: inherit;
+        color: var(--muted);
       }
       .scroll table,
       #rows {
@@ -584,32 +611,15 @@
       }
       #results[data-mode="check"] > .panel:first-child {
         display: grid;
-        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-columns: 1fr 1fr;
         align-items: center;
-        column-gap: 8px;
+        gap: 6px 12px;
       }
       #results[data-mode="check"] .strategy-heading {
         grid-column: 1 / -1;
-      }
-      #results[data-mode="check"] #stats {
-        margin-top: 0;
-        grid-template-columns: 1.1fr 0.9fr 1fr;
-      }
-      #results[data-mode="check"] #stats small {
-        font-size: clamp(10px, 2.9vw, 13px);
-      }
-      #results[data-mode="check"] #best {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        align-content: center;
-        max-width: clamp(40px, 19vw, 84px);
-        gap: 3px;
-      }
-      #results[data-mode="check"] .dice {
         margin: 0;
-        padding: 4px 6px;
       }
+      #results[data-mode="check"] #stats { display: contents; }
       #rows tr.selected {
         border-color: var(--accent);
         background: #2d3035;
@@ -665,7 +675,6 @@
         display: flex;
         gap: 3px;
       }
-      .compact #rows .dice { margin: 0; padding: 4px 6px; }
       .compact #rows td[data-label]:not([data-label="Success Rate"]):not(.guessRate),
       .compact #rows td:first-child div { display: none; }
       .attack #rows .mobileDamage { display: block; }
@@ -1268,7 +1277,7 @@
       const prediction = predictionText(c, o, showDetails);
       return (
         badges +
-        (prediction ? `<div><small>${prediction}</small></div>` : "")
+        (prediction ? `<div class="${o.ability === "ps" ? "prediction" : ""}"><small>${prediction}</small></div>` : "")
       );
     }
     function damageBins(c, o) {
