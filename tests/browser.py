@@ -93,6 +93,7 @@ with sync_playwright() as pw:
         assert not page.locator("#rear, #rearLabel").count()
         run()
         assert "Rear · Empowered ×5" in page.inner_text("#best")
+        assert not page.locator("#rows td:first-child small").count()
         assert page.locator("#rows tr").count() > 11
         page.select_option("#ability", "normal")
         assert run() == standard
@@ -130,12 +131,14 @@ with sync_playwright() as pw:
         run()
         assert page.is_hidden("#missRates")
         assert "Animus" in page.inner_text("#best")
+        assert not page.locator("#quill, #quillLabel").count()
+        assert "Animus" in page.inner_text("#rows .selected")
         page.select_option("#mode", "check")
         assert page.inner_text("#target") == "Check difficulty"
         assert page.input_value("#checkEmp") == "0"
         assert not page.is_visible("#mightPool")
         assert not page.locator("#hp:visible,#goal:visible,#ability:visible").count()
-        assert page.is_disabled("#ability") and not page.is_visible("#quillLabel")
+        assert page.is_disabled("#ability")
         run()
         assert not page.is_visible("#objective")
         assert not page.is_visible("#outcomes")
@@ -221,11 +224,13 @@ with sync_playwright() as pw:
         page.fill("#falcons", "2")
         run()
         assert "Empowered ×2" in page.inner_text("#best")
+        assert not page.locator("#rows td:first-child small").count()
         assert page.locator("#rows .d2").count() and not page.locator("#rows .d3").count()
         assert page.locator("#stats .big").first.inner_text() != "100.00%"
         page.check("#rearLeap")
         run()
         assert "Empowered ×4" in page.inner_text("#best")
+        assert not page.locator("#rows td:first-child small").count()
         assert page.locator("#rows .d3").count()
         page.fill("#emp", "1")
         page.fill("#rr", "1")

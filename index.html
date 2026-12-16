@@ -574,13 +574,6 @@
           <input type="checkbox" id="rearLeap">
           Rear Leap Attack (×2 per falcon)
         </label>
-        <label id="quillLabel" hidden
-          >Quill Throw assumption<select id="quill">
-            <option value="final">Final draw · exclude misses</option>
-            <option value="all">Final draw · include misses</option>
-            <option value="initial">Initial draw · include misses</option>
-          </select></label
-        >
       </div>
       <div class="grid numbers">
         <label id="deflabel"
@@ -769,8 +762,9 @@
         shared roll. Results cover the entered target. Predict drawn damage
         before the attack, excluding modifiers and Armor. Within ±2, pay 4
         Animus instead of 5. The best sampled prediction minimizes expected cost
-        for each pool. The card leaves miss and redraw treatment unclear, so
-        select an assumption above.
+        for each pool. The calculator assumes the final roll after rerolls
+        determines the prediction and an automatic miss earns no discount.
+        The card does not specify these details.
       </p>
       <p>
         Average Total is the mean attack damage before Armor and the HP cap, or the
@@ -964,8 +958,6 @@
         for (let color of types) roll(color, true, arr);
         let sum = () => arr.reduce((s, d) => s + d.v, 0);
         let blanks = () => arr.filter((d) => d.initial && d.v === 0).length;
-        const initialDraw =
-          o.ability === "qt" && o.quill === "initial" ? sum() : null;
         let initialMiss = blanks() >= 2,
           predicted = c.pred === "miss",
           right = o.ability === "ps" && initialMiss === predicted,
@@ -1008,12 +1000,8 @@
           hp = Math.floor(useful / o.def),
           success = !fail && total >= o.def;
         if (fail) miss++;
-        if (
-          o.ability === "qt" &&
-          (!fail || o.quill === "all" || o.quill === "initial")
-        ) {
-          const damage = initialDraw ?? draw;
-          draws.set(damage, (draws.get(damage) || 0) + 1);
+        if (o.ability === "qt" && !fail) {
+          draws.set(draw, (draws.get(draw) || 0) + 1);
         }
         if (success) hit++;
         raw += total;
@@ -1098,7 +1086,8 @@
         tokenCount(c.net),
       ];
     }
-    function combination(c, o) {
+    function combination(c, o, showDetails = false) {
+      if (!showDetails && o.ability !== "ps" && o.ability !== "qt") return dice(c.pool);
       const prediction = predictionText(c, o);
       return (
         dice(c.pool) +
@@ -1111,7 +1100,7 @@
       $("objective").hidden = o.mode !== "combat";
       $("objective").textContent =
         o.goal === "avg" ? "Highest Avg" : "Missing Minimized";
-      $("best").innerHTML = combination(c, o);
+      $("best").innerHTML = combination(c, o, true);
       $("missRates").hidden = o.ability !== "ps";
       if (o.ability === "ps") {
         // Prediction accuracy is measured before any free or paid rerolls.
@@ -1165,7 +1154,6 @@
       $("setup").classList.toggle("huntress", huntress);
       $("modifierLabel").hidden = !combat || $("ability").value !== "normal";
       $("falconsLabel").hidden = $("rearLeapLabel").hidden = !huntress;
-      $("quillLabel").hidden = !combat || $("ability").value !== "qt";
     }
     const numbers = document.querySelectorAll('main input[type="number"]');
     const modeValues = new Map();
@@ -1231,7 +1219,6 @@
       for (let id of ["mode", "goal"]) o[id] = $(id).value;
       if (check) o.emp = o.checkEmp;
       o.ability = o.mode === "combat" ? $("ability").value : "normal";
-      o.quill = $("quill").value;
       $("results").hidden = true;
       if (o.ability === "bs") o.extra += 5;
       if (o.ability === "huntress") {
