@@ -46,6 +46,10 @@ with sync_playwright() as pw:
             page.fill("#def", "1")
             assert page.get_by_role("button", name="Decrease Enemy Armor").is_disabled()
         else:
+            pool = page.locator(".pool .numeric")
+            boxes = [item.bounding_box() for item in pool.all()]
+            assert all(b["x"] - a["x"] - a["width"] >= 32 for a, b in zip(boxes, boxes[1:]))
+            assert all(item.bounding_box()["width"] <= 210 for item in pool.locator(".stepper").all())
             assert page.locator("#setup .stepper button:visible").count() == 10
             for field in ("def", "hp", "mod", "rr", "emp"):
                 entry = page.locator("#" + field)
