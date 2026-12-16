@@ -253,3 +253,15 @@ test("added damage applies before armor, respects the HP cap and cannot rescue a
   assert.equal(exact(white, o, [0]).avg, 1);
   assert.equal(exact(white, { ...o, rr: 1 }, [0]).net, 0);
 });
+
+test("rear Leap with two falcons keeps four free upgrades separate from a full token", () => {
+  const pools = engine().configs({ ...options, w: 3, emp: 1, extra: 4 });
+  assert.ok(pools.some(c => c.cost === 4 && c.t === 0));
+  assert.ok(pools.some(c => c.cost === 7 && c.t === 1));
+  for (const c of pools) {
+    const upgrades = c.pool[1] + 2 * c.pool[2] + 3 * c.pool[3];
+    assert.equal(upgrades, c.cost);
+    assert.equal(c.t, upgrades > 4 ? 1 : 0);
+    assert.ok(upgrades - 3 * c.t <= 4);
+  }
+});

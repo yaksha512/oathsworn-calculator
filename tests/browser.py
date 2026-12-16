@@ -46,7 +46,22 @@ with sync_playwright() as pw:
             page.fill("#def", "1")
             assert page.get_by_role("button", name="Decrease Enemy Armor").is_disabled()
         else:
-            assert not page.locator("#setup .stepper button:visible").count()
+            pool = page.locator(".pool .numeric")
+            boxes = [item.bounding_box() for item in pool.all()]
+            assert all(abs(b["x"] - a["x"] - a["width"] - 16) < 1 for a, b in zip(boxes, boxes[1:]))
+            container = page.locator(".numbers.pool").bounding_box()
+            assert abs(boxes[-1]["x"] + boxes[-1]["width"] - container["x"] - container["width"]) < 1
+            assert page.locator("#setup .stepper button:visible").count() == 10
+            for field in ("def", "hp", "mod", "rr", "emp"):
+                entry = page.locator("#" + field)
+                minimum = entry.get_attribute("min")
+                entry.fill(minimum)
+                buttons = page.locator(f'button[aria-controls="{field}"]')
+                assert buttons.first.is_disabled()
+                buttons.last.click()
+                assert entry.input_value() == str(int(minimum) + 1)
+                buttons.first.click()
+                assert entry.input_value() == minimum
             for name, field in zip(("Yellow", "Red", "Black"), ("#y", "#r", "#b")):
                 page.fill(field, "9")
                 plus = page.get_by_role("button", name="Increase " + name + " Might")
@@ -95,7 +110,7 @@ with sync_playwright() as pw:
             assert page.locator(".scroll").evaluate("el => el.scrollWidth <= el.clientWidth")
             assert page.locator("#rows tr").first.evaluate("el => getComputedStyle(el).display") == ("grid" if width <= 740 else "table-row")
             if page.input_value("#mode") != "combat":
-                expected = ["Success Rate", "Empowers", "Avg Rerolls"]
+                expected = ["Success Rate", "Empowered Tokens", "Avg Rerolls"]
                 assert page.is_hidden("#autoFailHeader")
                 assert page.inner_text("#averageHeader") == "Avg Total"
                 assert not page.locator('#rows [data-label="Auto-Fail Rate"]').count()
@@ -204,6 +219,9 @@ with sync_playwright() as pw:
         page.select_option("#mode", "check")
         assert page.inner_text("#target") == "Check difficulty"
         assert page.input_value("#checkEmp") == "0"
+        page.locator('button[aria-controls="checkEmp"]').last.click()
+        assert page.input_value("#checkEmp") == "1"
+        page.locator('button[aria-controls="checkEmp"]').first.click()
         assert not page.is_visible("#mightPool")
         assert not page.locator("#hp:visible,#goal:visible,#ability:visible").count()
         assert page.is_disabled("#ability")
@@ -274,7 +292,7 @@ with sync_playwright() as pw:
         assert page.inner_text("#poolTitle") == "Optimal Strategy"
         assert page.inner_text("#distribution") == "Damage Distribution"
         assert page.inner_text("#damageAxis") == "Damage dealt"
-        labels = ["Success Rate", "Auto-Fail Rate", "Avg Damage", "Empowers", "Avg Rerolls"]
+        labels = ["Success Rate", "Auto-Fail Rate", "Avg Damage", "Empowered Tokens", "Avg Rerolls"]
         assert page.locator("#stats small").all_text_contents() == [*labels[:2], "Average Total", *labels[3:]]
         assert page.inner_text("#objective") == "Highest Avg"
         assert "Chance of 0 damage" in page.inner_text("#summary")
@@ -332,22 +350,31 @@ with sync_playwright() as pw:
             assert page.locator("#ability").bounding_box()["width"] > 2 * page.locator("#mode").bounding_box()["width"]
             assert len({page.locator("#" + name).bounding_box()["y"] for name in ("def", "hp", "falcons")}) == 1
         assert not page.is_checked("#rearLeap")
+        page.fill("#falcons", "3")
+        assert page.input_value("#falcons") == "2"
+        assert page.locator('button[aria-controls="falcons"]').last.is_disabled()
+        page.fill("#falcons", "0")
+        run()
+        assert "Total Empowered from Falcons ×0" in page.inner_text("#best")
         set_number("#falcons", "2")
         run()
         check_attack_columns()
-        assert "Empowered ×2" in page.inner_text("#best")
+        assert "Total Empowered from Falcons ×2" in page.inner_text("#best")
         assert not page.locator("#rows td:first-child small").count()
         assert page.locator("#rows .d2").count() and not page.locator("#rows .d3").count()
         assert page.locator("#stats .big").first.inner_text() != "100.00%"
         page.check("#rearLeap")
         run()
-        assert "Empowered ×4" in page.inner_text("#best")
+        assert "Total Empowered from Falcons ×4" in page.inner_text("#best")
         assert not page.locator("#rows td:first-child small").count()
         assert page.locator("#rows .d3").count()
         set_number("#emp", "1")
         set_number("#rr", "1")
         run()
         assert "2B" in page.inner_text("#rows")
+        page.locator("#rows tr").filter(has_text="2B").first.click()
+        assert "Total Empowered from Falcons ×4" in page.inner_text("#best")
+        assert page.locator("#stats .big").nth(3).inner_text() == "1"
         for mode in ("check", "round"):
             page.select_option("#mode", mode)
             assert not page.locator("#rearLeap:visible,#falcons:visible,#mod:visible").count()

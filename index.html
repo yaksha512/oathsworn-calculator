@@ -318,29 +318,19 @@
       touch-action: manipulation;
     }
     .stepper button:active { background: #34383d; }
-    .pool .stepper input {
+    .stepper input {
       padding: 0;
       border: none;
       text-align: center;
       appearance: textfield;
       font-weight: bold;
     }
-    .pool .stepper input::-webkit-inner-spin-button { display: none; }
+    .stepper input::-webkit-inner-spin-button { display: none; }
     @media (min-width: 741px) and (not (pointer: coarse)) {
-      #setup .stepper { display: contents; }
-      #setup .stepper button { display: none; }
-      .pool .stepper { grid-template-columns: 44px 1fr 44px; }
-      .pool .stepper button:hover:not(:disabled) { background: #34383d; }
+      .stepper { grid-template-columns: 44px minmax(0, 1fr) 44px; }
+      .stepper button:hover:not(:disabled) { background: #34383d; }
     }
     @media (max-width: 740px), (pointer: coarse) {
-      #setup .stepper input {
-        padding: 0;
-        border: none;
-        text-align: center;
-        appearance: textfield;
-        font-weight: bold;
-      }
-      #setup .stepper input::-webkit-inner-spin-button { display: none; }
       #setup.story .numbers label { font-size: 11px; }
       .numbers.pool { gap: 7px; }
       .pool .numeric {
@@ -776,7 +766,7 @@
         />
         </div>
         <div class="numeric" id="falconsLabel" hidden><label for="falcons"><span class="desktopOnly">Falcons on target</span><span class="mobileOnly">Falcons</span></label>
-          <input id="falcons" type="number" min="0" value="1"
+          <input id="falcons" type="number" min="0" max="2" value="1"
         />
         </div>
         <div class="numeric"
@@ -908,7 +898,7 @@
                 <th>Success Rate</th>
                 <th id="autoFailHeader">Auto-Fail Rate</th>
                 <th id="averageHeader">Avg Total</th>
-                <th>Empowers</th>
+                <th>Empowered Tokens</th>
                 <th>Avg Rerolls</th>
               </tr>
             </thead>
@@ -941,7 +931,7 @@
         still predicts the full dice total. Maximize damage favors the highest
         chance of dealing at least 1 HP among pools within 3% of the best
         expected HP loss. Deal at least 1 hp breaks success-rate ties by higher
-        expected HP loss, then fewer Empowers and fewer average rerolls.
+        expected HP loss, then fewer Empowered Tokens and fewer average rerolls.
       </p>
       <p>
         Dice only; no card depletion or automatic minimum damage. On a final
@@ -986,7 +976,7 @@
         roll total in story modes. Automatic misses count as zero. For other
         attacks, Expected Damage is HP lost after Armor, capped at Enemy HP. Auto-Fail counts two
         or more initial blanks after rerolls. Zero damage also includes hits
-        below Armor. Empowers shows tokens committed and Average Rerolls shows the mean number of
+        below Armor. Empowered Tokens counts tokens committed before refunds, excluding card upgrades. Average Rerolls shows the mean number of
         paid tokens after modeled refunds.
       </p>
       <p>
@@ -1284,8 +1274,7 @@
           ? `Predict ${c.guess} drawn damage · Correct guess ${pct(c.guessChance)}`
           : `Predict ${c.guess} drawn dmg`;
       if (o.ability === "huntress")
-        return (o.rearLeap ? "Rear Leap Attack" : o.falcons ? "Huntress" : "Leap Attack") +
-          (o.extra ? ` · Empowered ×${o.extra}` : "");
+        return `Total Empowered from Falcons ×${o.extra}`;
       return o.ability === "ps"
         ? `Predict ${c.pred}`
         : o.ability === "bs"
@@ -1296,7 +1285,7 @@
       "Success Rate",
       "Auto-Fail Rate",
       "Avg Total",
-      "Empowers",
+      "Empowered Tokens",
       "Avg Rerolls",
     ];
     const tokenCount = (value) => String(Number(value.toFixed(2)));
@@ -1426,11 +1415,8 @@
     function fillBlank(field) {
       if (field.value === "" && !field.validity.badInput) field.value = "0";
     }
-    const mobile = matchMedia("(max-width: 740px), (pointer: coarse)");
     function syncSteppers() {
-
       for (const field of numbers) {
-        if (!mobile.matches && !field.closest(".pool")) continue;
         const min = Number(field.min);
         const max = Number(field.max || Number.MAX_SAFE_INTEGER);
         const value = field.valueAsNumber || 0;
@@ -1442,6 +1428,9 @@
         plus.disabled = field.disabled || value >= max;
       }
     }
+    $("falcons").addEventListener("input", ({ target }) => {
+      if (target.validity.rangeOverflow) target.value = target.max;
+    });
     for (const field of numbers) {
       field.inputMode = "numeric";
       field.addEventListener("input", syncSteppers);
@@ -1466,7 +1455,7 @@
         else group.append(button);
       }
     }
-    mobile.addEventListener("change", syncSteppers);
+    narrow.addEventListener("change", syncSteppers);
     $("mode").onchange = () => {
       const saved = new Map();
       for (const field of numbers) {
