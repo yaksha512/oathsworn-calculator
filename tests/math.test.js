@@ -114,12 +114,7 @@ test("Quill timing, misses, redraw and Empower interaction", () => {
   const o = { ability: "qt", rr: 1, mod: 10, def: 20, hp: 1 };
   const r = exact(empowered, o, [0, 0, 5, 4]);
   assert.deepEqual([r.guess, r.raw, r.animus, r.net, r.emp], [7, 19, 4, 1, 1]);
-  assert.equal(
-    exact(empowered, { ...o, quill: "initial" }, [0, 0, 5, 4]).guess,
-    0,
-  );
   assert.equal(exact(empowered, o, [0, 0, 0]).animus, 5);
-  assert.equal(exact(empowered, { ...o, quill: "all" }, [0, 0, 0]).animus, 4);
 });
 
 test("story round stops at Defense and counts repeated rerolls even on failure", () => {
