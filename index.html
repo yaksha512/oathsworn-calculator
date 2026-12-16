@@ -467,6 +467,9 @@
       margin-top: 18px;
       grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
     }
+    .compactHead, .mobileGuess {
+      display: none;
+    }
     #rows tr:focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: -2px;
@@ -589,8 +592,7 @@
       #results[data-mode="check"] #stats small {
         font-size: clamp(10px, 2.9vw, 13px);
       }
-      #results[data-mode="check"] #best,
-      #results[data-mode="check"] #rows td:first-child {
+      #results[data-mode="check"] #best {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
@@ -604,19 +606,6 @@
       }
       #results[data-mode="round"] #rows tr {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-      #results[data-mode="check"] #rows tr {
-        grid-template-columns: clamp(42px, 20vw, 86px) repeat(2, minmax(0, 1fr));
-        align-items: center;
-      }
-      #results[data-mode="check"] #rows td:first-child {
-        grid-column: 1;
-        grid-row: 1 / 3;
-      }
-      #results[data-mode="check"] #rows td:nth-last-child(-n + 2) {
-        grid-row: 2;
-        grid-column: auto;
-        width: 100%;
       }
       #rows tr.selected {
         border-color: var(--accent);
@@ -633,12 +622,6 @@
       #rows td:first-child {
         grid-column: 1 / -1;
         text-align: left;
-      }
-      #rows tr:has(.guessRate) td:first-child {
-        grid-column: 1 / 3;
-      }
-      #rows td.guessRate {
-        align-self: center;
       }
       #rows td[data-label]::before {
         content: attr(data-label);
@@ -661,6 +644,46 @@
         display: inline;
         margin-right: 5px;
       }
+      .scroll.compact {
+        --columns: 1fr auto;
+      }
+      .scroll.quill {
+        --columns: minmax(0, 1fr) 16% 22% 22%;
+      }
+      .compact .compactHead, .compact #rows tr {
+        display: grid;
+        grid-template-columns: var(--columns);
+        align-items: center;
+        gap: 3px;
+        min-height: 48px;
+        padding: 6px 9px;
+      }
+      .compact .compactHead {
+        min-height: 0;
+        padding-inline: 10px;
+        color: var(--muted);
+        font-size: 11px;
+        text-align: center;
+      }
+      .compact:not(.quill) .qtLabel { display: none; }
+      .compactHead span:first-child { text-align: left; }
+      .compact #rows td:first-child {
+        grid-column: auto;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 3px;
+        align-items: center;
+      }
+      .compact #rows .dice { margin: 0; padding: 4px 6px; }
+      .compact #rows td[data-label]::before,
+      .compact #rows td[data-label]:not([data-label="Success Rate"]):not(.guessRate),
+      .quill #rows td:first-child div { display: none; }
+      .quill #rows .mobileGuess {
+        display: block;
+        color: var(--accent);
+      }
+      .quill #rows td { font-size: clamp(11px, 3.4vw, 14px); }
+      .compact:not(.quill) #rows td[data-label="Success Rate"] { text-align: right; }
     }
   </style>
   <main>
@@ -829,7 +852,10 @@
           Select a combination to see its strategy. Simulated results can vary
           in close rankings.
         </p>
-        <div class="scroll">
+        <div class="scroll" id="rankings">
+          <div class="compactHead" aria-hidden="true">
+            <span>Dice</span><span class="qtLabel">Predict</span><span class="qtLabel">Correct</span><span id="successLabel">Success Rate</span>
+          </div>
           <table>
             <thead>
               <tr>
@@ -1485,13 +1511,16 @@
         }
         rankPools(final, o);
       }
+      $("rankings").classList.toggle("compact", o.mode === "check" || o.ability === "qt");
+      $("rankings").classList.toggle("quill", o.ability === "qt");
+      $("successLabel").textContent = o.ability === "qt" ? "Success" : "Success Rate";
       $("guessHeader").hidden = o.ability !== "qt";
       $("autoFailHeader").hidden = o.mode !== "combat";
       $("rows").innerHTML = final
         .map(
           (c, i) =>
             `<tr tabindex="0" class="${i === 0 ? "selected" : ""}" style="cursor:pointer"><td>${combination(c, o)}</td>
-            ${o.ability === "qt" ? `<td class="guessRate" data-label="Correct Answer">${pct(c.guessChance)}</td>` : ""}
+            ${o.ability === "qt" ? `<td class="mobileGuess" aria-hidden="true">${c.guess}</td><td class="guessRate" data-label="Correct Answer">${pct(c.guessChance)}</td>` : ""}
             ${values(c, o)
               .map((v, i) => i === 1 && o.mode !== "combat"
                 ? ""

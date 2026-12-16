@@ -167,9 +167,10 @@ with sync_playwright() as pw:
         for i in (0, 1):
             row = page.locator("#rows tr").nth(i)
             row.click()
+            assert row.locator("td:visible").count() == (4 if width <= 740 else 7)
             guess = row.locator("small").inner_text()
-            rate = row.locator("td").nth(1).inner_text()
-            assert page.inner_text("#summary") == "Expected Damage: " + row.locator("td").nth(4).inner_text()
+            rate = row.locator(".guessRate").inner_text()
+            assert page.inner_text("#summary") == "Expected Damage: " + row.locator('[data-label="Avg Total"]').inner_text()
             gold = page.locator("#hist .accepted b").all_text_contents()
             assert abs(sum(float(v[:-1]) for v in gold) - float(rate[:-1])) < 0.04
             assert re.fullmatch(r"Predict \d+ drawn dmg", guess)
@@ -188,11 +189,12 @@ with sync_playwright() as pw:
         assert not page.is_visible("#outcomes")
         assert page.is_hidden("#guessHeader")
 
+        assert page.locator("#rows tr:first-child td:visible").count() == (2 if width <= 740 else 5)
         def check_mobile_dice_layout():
             if width > 740:
                 return
             for dice, stats in [("#best", "#stats > div"),
-                                ("#rows tr:first-child td:first-child", "#rows tr:first-child td[data-label]")]:
+                                ("#rows tr:first-child td:first-child", "#rows tr:first-child td[data-label]:visible")]:
                 box = page.locator(dice).bounding_box()
                 cells = [cell.bounding_box() for cell in page.locator(stats).all()]
                 assert all(box["x"] + box["width"] <= cell["x"] for cell in cells)
