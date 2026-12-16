@@ -158,6 +158,20 @@
       height: 100%;
       background: var(--accent);
     }
+    .distributionPlot {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      column-gap: 12px;
+    }
+    #damageAxis {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      white-space: nowrap;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 500;
+    }
     .hist.outside .bar i {
       background: #929ba5;
     }
@@ -172,7 +186,8 @@
       margin: 9px 0;
     }
     .hist span {
-      width: 55px;
+      width: 32px;
+      text-align: right;
     }
     .hist b {
       width: 70px;
@@ -453,7 +468,14 @@
         margin: 5px 0 9px;
         line-height: 1.35;
       }
+      .distributionPlot {
+        column-gap: 4px;
+      }
+      .hist b {
+        width: 56px;
+      }
       .hist {
+        gap: 8px;
         margin: 4px 0;
         font-size: 13px;
       }
@@ -691,8 +713,11 @@
         <div id="roundRisk" hidden>Chance of losing HP: <strong id="riskValue"></strong></div>
       </div>
       <div class="panel" id="outcomes">
-        <h2><span id="distribution">Roll Distribution</span></h2>
-        <div id="hist"></div>
+        <h2><span id="distribution">Damage Distribution</span></h2>
+        <div class="distributionPlot">
+          <span id="damageAxis">Damage dealt</span>
+          <div id="hist"></div>
+        </div>
         <div id="summary"></div>
       </div>
       <div class="panel">
@@ -1116,7 +1141,7 @@
     function damageBins(c, o) {
       if (o.ability !== "qt") {
         return c.hist.map((p, i) => ({
-          label: i === 12 && o.hp > 12 ? "12+ HP" : i + " HP", p,
+          label: i === 12 && o.hp > 12 ? "12+" : String(i), p,
         }));
       }
       // Keep misses separate from qualifying zero rolls and group only
@@ -1162,7 +1187,7 @@
       if (o.mode === "round") $("riskValue").textContent = pct(c.hist[0]);
       if (o.mode !== "combat") return;
       const quill = o.ability === "qt";
-      $("distribution").textContent = quill ? "Damage Distribution" : "Roll Distribution";
+      $("damageAxis").textContent = quill ? "Damage drawn" : "Damage dealt";
       const summary = quill ? [["Expected Damage", c.raw.toFixed(2)]] : [
         ["Expected Damage", c.avg.toFixed(2)],
         ["Armor", o.def],

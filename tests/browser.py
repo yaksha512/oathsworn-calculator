@@ -133,6 +133,7 @@ with sync_playwright() as pw:
         assert page.is_hidden("#missRates")
         assert page.locator("th").all_text_contents()[1:3] == ["Correct Answer", "Success Rate"]
         assert page.is_visible("#guessHeader")
+        assert page.inner_text("#damageAxis") == "Damage drawn"
         assert page.inner_text("#target") == "Priority Target Armor"
         assert page.inner_text("#hpLabel") == "Priority Target HP"
         assert page.inner_text("#distribution") == "Damage Distribution"
@@ -199,7 +200,8 @@ with sync_playwright() as pw:
         assert page.locator("#rows tr").first.locator(".dice").all_text_contents() == ["3W","1Y"]
         assert page.locator("#stats .big").all_text_contents()[-2:] == ["0", "0"]
         assert page.inner_text("#poolTitle") == "Optimal Strategy"
-        assert page.inner_text("#distribution") == "Roll Distribution"
+        assert page.inner_text("#distribution") == "Damage Distribution"
+        assert page.inner_text("#damageAxis") == "Damage dealt"
         labels = ["Success Rate", "Auto-Fail Rate", "Avg Total", "Empowers", "Avg Rerolls"]
         assert page.locator("#stats small").all_text_contents() == [*labels[:2], "Average Total", *labels[3:]]
         assert page.inner_text("#objective") == "Highest Avg"
@@ -212,7 +214,7 @@ with sync_playwright() as pw:
         assert page.locator("#summary strong").last.inner_text() == page.locator("#hist b").first.inner_text()
         page.fill("#hp", "1")
         run()
-        assert page.locator("#hist span").all_text_contents() == ["0 HP","1 HP"]
+        assert page.locator("#hist span").all_text_contents() == ["0","1"]
         page.fill("#hp", "6")
         page.select_option("#ability", "bs")
         assert page.inner_text("#ability option:checked") == "Avi · Backstab (Rear)"
