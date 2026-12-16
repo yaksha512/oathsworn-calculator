@@ -187,9 +187,23 @@ with sync_playwright() as pw:
         assert not page.is_visible("#objective")
         assert not page.is_visible("#outcomes")
         assert page.is_hidden("#guessHeader")
+
+        def check_mobile_dice_layout():
+            if width > 740:
+                return
+            for dice, stats in [("#best", "#stats > div"),
+                                ("#rows tr:first-child td:first-child", "#rows tr:first-child td[data-label]")]:
+                box = page.locator(dice).bounding_box()
+                cells = [cell.bounding_box() for cell in page.locator(stats).all()]
+                assert all(box["x"] + box["width"] <= cell["x"] for cell in cells)
+                center = box["y"] + box["height"] / 2
+                assert min(c["y"] for c in cells) <= center <= max(c["y"] + c["height"] for c in cells)
+
+        check_mobile_dice_layout()
         set_number("#checkEmp","1")
         run()
         assert page.locator("#rows .d3").count()
+        check_mobile_dice_layout()
         set_number("#checkEmp","0")
         page.select_option("#mode","round")
         assert page.inner_text("#target") == "Enemy Armor"

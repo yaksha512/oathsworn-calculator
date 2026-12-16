@@ -534,16 +534,16 @@
         gap: 5px 4px;
         text-align: center;
       }
-      #stats[data-mode="combat"] {
+      #results[data-mode="combat"] #stats {
         grid-template-columns: repeat(6, minmax(0, 1fr));
       }
-      #stats[data-mode="combat"] > div {
+      #results[data-mode="combat"] #stats > div {
         grid-column: span 2;
       }
-      #stats[data-mode="combat"] > div:nth-last-child(-n + 2) {
+      #results[data-mode="combat"] #stats > div:nth-last-child(-n + 2) {
         grid-column: span 3;
       }
-      #stats:not([data-mode="combat"]) {
+      #results[data-mode="round"] #stats {
         grid-template-columns: repeat(3, minmax(0, 1fr));
       }
       #stats small {
@@ -573,8 +573,50 @@
         padding: 7px 9px;
         margin-bottom: 6px;
       }
-      #setup.story ~ #results #rows tr {
+      #results[data-mode="check"] > .panel:first-child {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        column-gap: 8px;
+      }
+      #results[data-mode="check"] .strategy-heading {
+        grid-column: 1 / -1;
+      }
+      #results[data-mode="check"] #stats {
+        margin-top: 0;
+        grid-template-columns: 1.1fr 0.9fr 1fr;
+      }
+      #results[data-mode="check"] #stats small {
+        font-size: clamp(10px, 2.9vw, 13px);
+      }
+      #results[data-mode="check"] #best,
+      #results[data-mode="check"] #rows td:first-child {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        align-content: center;
+        max-width: clamp(40px, 19vw, 84px);
+        gap: 3px;
+      }
+      #results[data-mode="check"] .dice {
+        margin: 0;
+        padding: 4px 6px;
+      }
+      #results[data-mode="round"] #rows tr {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      #results[data-mode="check"] #rows tr {
+        grid-template-columns: clamp(42px, 20vw, 86px) repeat(2, minmax(0, 1fr));
+        align-items: center;
+      }
+      #results[data-mode="check"] #rows td:first-child {
+        grid-column: 1;
+        grid-row: 1 / 3;
+      }
+      #results[data-mode="check"] #rows td:nth-last-child(-n + 2) {
+        grid-row: 2;
+        grid-column: auto;
+        width: 100%;
       }
       #rows tr.selected {
         border-color: var(--accent);
@@ -1236,7 +1278,7 @@
         $("missRates").textContent =
           `Initial miss chance ${pct(initial)} · After reroll(s) ${pct(c.miss)}`;
       }
-      $("stats").dataset.mode = o.mode;
+      $("results").dataset.mode = o.mode;
       $("stats").innerHTML = values(c, o)
         .map(
           (v, i) =>
