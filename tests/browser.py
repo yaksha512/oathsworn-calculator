@@ -226,6 +226,7 @@ with sync_playwright() as pw:
         run()
         assert not page.is_visible("#outcomes")
         assert "Chance of losing HP" in page.inner_text("#roundRisk")
+        assert page.locator("#rows tr:first-child td:visible").count() == (2 if width <= 740 else 5)
         for i in (0, 1):
             page.locator("#rows tr").nth(i).click()
             success = float(page.locator("#stats .big").first.inner_text().rstrip("%"))
@@ -282,10 +283,13 @@ with sync_playwright() as pw:
             page.select_option("#goal", goal)
             run()
             if width <= 740:
-                four = page.locator("#rows td:has(> .dice:nth-child(4))").first
-                a, b, c, d = [die.bounding_box() for die in four.locator(".dice").all()]
-                assert a["y"] == b["y"] < c["y"] == d["y"]
-                assert a["x"] == c["x"] and b["x"] == d["x"]
+                four = page.locator("#rows td:has(.dicePair)").first
+                for viewport, wraps in [(320, True), (390, False)]:
+                    page.set_viewport_size({"width": viewport, "height": 850})
+                    a, b, c, d = [die.bounding_box() for die in four.locator(".dice").all()]
+                    assert a["y"] == b["y"] and c["y"] == d["y"]
+                    assert (a["y"] < c["y"]) == wraps
+                page.set_viewport_size({"width": width, "height": 850})
             assert page.locator("#best .dice").all_text_contents() == (["3B"] if goal == "avg" else ["2B"])
             page.locator("#rows tr").nth(1).click()
             assert page.is_visible("#objective") and page.inner_text("#objective") == badge

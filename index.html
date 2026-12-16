@@ -610,9 +610,6 @@
         margin: 0;
         padding: 4px 6px;
       }
-      #results[data-mode="round"] #rows tr {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
       #rows tr.selected {
         border-color: var(--accent);
         background: #2d3035;
@@ -625,33 +622,8 @@
         text-align: center;
         font-weight: 600;
       }
-      #rows td:first-child {
-        grid-column: 1 / -1;
-        text-align: left;
-      }
-      #rows td[data-label]::before {
-        content: attr(data-label);
-        display: block;
-        color: var(--muted);
-        font-size: 11px;
-        font-weight: 400;
-        margin-bottom: 0;
-      }
-      #rows td:nth-last-child(-n + 2) {
-        grid-row: 3;
-        grid-column: 1 / -1;
-        width: 50%;
-        font-size: 12px;
-      }
-      #rows td:last-child {
-        justify-self: end;
-      }
-      #rows td:nth-last-child(-n + 2)::before {
-        display: inline;
-        margin-right: 5px;
-      }
       .scroll.compact {
-        --columns: 1fr auto;
+        --columns: repeat(2, minmax(0, 1fr));
       }
       .scroll.attack {
         --columns: minmax(0, 1fr) 23% minmax(70px, 25%);
@@ -688,17 +660,12 @@
         gap: 3px;
         align-items: center;
       }
-      #rows td:first-child:has(> .dice:nth-child(4)) {
-        display: grid;
-        grid-template-columns: repeat(2, max-content);
-        align-items: stretch;
+      .compact #rows .dicePair {
+        align-self: stretch;
+        display: flex;
         gap: 3px;
       }
-      #rows td:first-child:has(> .dice:nth-child(4)) .dice {
-        margin: 0;
-      }
       .compact #rows .dice { margin: 0; padding: 4px 6px; }
-      .compact #rows td[data-label]::before,
       .compact #rows td[data-label]:not([data-label="Success Rate"]):not(.guessRate),
       .compact #rows td:first-child div { display: none; }
       .attack #rows .mobileDamage { display: block; }
@@ -708,7 +675,8 @@
         color: var(--accent);
       }
       .compact:is(.quill, .attack) #rows td { font-size: clamp(11px, 3.4vw, 14px); }
-      .compact:not(.quill, .attack) #rows td[data-label="Success Rate"] { text-align: right; }
+      .compact:not(.quill, .attack) .compactHead span:first-child { text-align: center; }
+      .compact:not(.quill, .attack) #rows td:first-child { justify-content: center; }
     }
   </style>
   <main>
@@ -877,7 +845,7 @@
           Select a combination to see its strategy. Simulated results can vary
           in close rankings.
         </p>
-        <div class="scroll" id="rankings">
+        <div class="scroll compact" id="rankings">
           <div class="compactHead" aria-hidden="true">
             <span>Dice</span>
             <span class="predictLabel">Predict</span>
@@ -1248,12 +1216,18 @@
       };
     }
     const pct = (x) => (100 * x).toFixed(2) + "%",
-      dice = (p) =>
-        p
+      dice = (p, pairColors = false) => {
+        const badges = p
           .map((n, i) =>
             n ? `<span class="dice d${i}">${n}${"WYRB"[i]}</span>` : "",
           )
-          .join("") || "<span>0 dice</span>";
+          .filter(Boolean);
+        // Wrap a four-color ranking as two intact pairs when space runs out.
+        if (pairColors && badges.length === 4)
+          return [badges.slice(0, 2), badges.slice(2)]
+            .map(pair => `<span class="dicePair">${pair.join("")}</span>`).join("");
+        return badges.join("") || "<span>0 dice</span>";
+      };
     function score(c, o) {
       return o.mode !== "combat" || o.goal === "hit" ? c.hit : c.avg;
     }
@@ -1289,10 +1263,11 @@
       ];
     }
     function combination(c, o, showDetails = false) {
-      if (!showDetails && o.ability !== "ps" && o.ability !== "qt") return dice(c.pool);
+      const badges = dice(c.pool, !showDetails);
+      if (!showDetails && o.ability !== "ps" && o.ability !== "qt") return badges;
       const prediction = predictionText(c, o, showDetails);
       return (
-        dice(c.pool) +
+        badges +
         (prediction ? `<div><small>${prediction}</small></div>` : "")
       );
     }
@@ -1541,7 +1516,6 @@
         rankPools(final, o);
       }
       const attack = o.mode === "combat" && o.ability !== "qt";
-      $("rankings").classList.toggle("compact", o.mode !== "round");
       $("rankings").classList.toggle("attack", attack);
       $("rankings").classList.toggle("prescient", o.ability === "ps");
       $("rankings").classList.toggle("quill", o.ability === "qt");
