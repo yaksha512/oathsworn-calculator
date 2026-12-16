@@ -133,11 +133,17 @@ with sync_playwright() as pw:
         assert page.is_hidden("#missRates")
         assert page.locator("th").all_text_contents()[1:3] == ["Correct Answer", "Success Rate"]
         assert page.is_visible("#guessHeader")
+        assert page.inner_text("#target") == "Priority Target Armor"
+        assert page.inner_text("#hpLabel") == "Priority Target HP"
+        assert page.inner_text("#distribution") == "Damage Distribution"
         for i in (0, 1):
             row = page.locator("#rows tr").nth(i)
             row.click()
             guess = row.locator("small").inner_text()
             rate = row.locator("td").nth(1).inner_text()
+            assert page.inner_text("#summary") == "Expected Damage: " + row.locator("td").nth(4).inner_text()
+            gold = page.locator("#hist .accepted b").all_text_contents()
+            assert abs(sum(float(v[:-1]) for v in gold) - float(rate[:-1])) < 0.04
             assert re.fullmatch(r"Predict \d+ drawn dmg", guess)
             assert re.fullmatch(r"\d+\.\d{2}%", rate)
             assert guess[:-3] + "damage · Correct guess " + rate in page.inner_text("#best")

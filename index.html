@@ -158,6 +158,13 @@
       height: 100%;
       background: var(--accent);
     }
+    .hist.outside .bar i {
+      background: #929ba5;
+    }
+    .hist.accepted span {
+      color: var(--accent);
+      font-weight: 700;
+    }
     .hist {
       display: flex;
       align-items: center;
@@ -587,7 +594,7 @@
           ><input id="def" type="number" min="1" max="100" value="5"
         /></label>
         <label
-          >Enemy HP<input id="hp" type="number" min="1" max="100" value="3"
+          ><span id="hpLabel">Enemy HP</span><input id="hp" type="number" min="1" max="100" value="3"
         /></label>
         <label id="modifierLabel">Modifier (Added to total)<input id="mod" type="number" min="0" value="0"
         /></label>
@@ -766,7 +773,10 @@
       </p>
       <p>
         Quill Throw attacks up to three different enemies in range 2 with one
-        shared roll. Results cover the entered target. Predict drawn damage
+        shared roll. Enter Armor and HP for one priority target to rank attacks.
+        Gold bars show totals within ±2 of the prediction. Quill Throw’s
+        Expected Damage is the average before Armor and the HP cap, with
+        misses counted as zero. Predict drawn damage
         before the attack, excluding modifiers and Armor. Correct Answer shows the chance of earning the discount. Within ±2, pay 4
         Animus instead of 5. The best sampled prediction minimizes expected cost
         for each pool. The calculator assumes the final roll after rerolls
@@ -775,8 +785,8 @@
       </p>
       <p>
         Average Total is the mean attack damage before Armor and the HP cap, or the
-        roll total in story modes. Automatic misses count as zero. Expected
-        Damage is HP lost after Armor, capped at Enemy HP. Auto-Fail counts two
+        roll total in story modes. Automatic misses count as zero. For other
+        attacks, Expected Damage is HP lost after Armor, capped at Enemy HP. Auto-Fail counts two
         or more initial blanks after rerolls. Zero damage also includes hits
         below Armor. Empowers shows tokens committed and Average Rerolls shows the mean number of
         paid tokens after modeled refunds.
@@ -1042,6 +1052,7 @@
         guess,
         animus: 5 - guessHits / n,
         guessChance: guessHits / n,
+        draws: o.ability === "qt" ? draws : undefined,
         hit: hit / n,
         miss: miss / n,
         raw: raw / n,
@@ -1102,6 +1113,29 @@
         (prediction ? `<div><small>${prediction}</small></div>` : "")
       );
     }
+    function damageBins(c, o) {
+      if (o.ability !== "qt") {
+        return c.hist.map((p, i) => ({
+          label: i === 12 && o.hp > 12 ? "12+ HP" : i + " HP", p,
+        }));
+      }
+      // Keep misses separate from qualifying zero rolls and group only
+      // critical totals beyond the prediction window.
+      const cutoff = Math.max(12, c.guess + 3);
+      const counts = Array(cutoff + 1).fill(0);
+      for (const [total, count] of c.draws)
+        counts[Math.min(total, cutoff)] += count;
+      const bins = [{ label: "Miss", p: c.miss, style: "outside" }];
+      counts.forEach((count, total) => {
+        if (!count) return;
+        bins.push({
+          label: total === cutoff ? total + "+" : String(total),
+          p: count / c.n,
+          style: Math.abs(total - c.guess) <= 2 ? "accepted" : "outside",
+        });
+      });
+      return bins;
+    }
     function show(c, o, ranked) {
       $("poolTitle").textContent =
         c === ranked[0] ? "Optimal Strategy" : "Selected Strategy";
@@ -1127,7 +1161,9 @@
       $("roundRisk").hidden = o.mode !== "round";
       if (o.mode === "round") $("riskValue").textContent = pct(c.hist[0]);
       if (o.mode !== "combat") return;
-      const summary = [
+      const quill = o.ability === "qt";
+      $("distribution").textContent = quill ? "Damage Distribution" : "Roll Distribution";
+      const summary = quill ? [["Expected Damage", c.raw.toFixed(2)]] : [
         ["Expected Damage", c.avg.toFixed(2)],
         ["Armor", o.def],
         ["Chance of 0 damage", pct(c.hist[0])],
@@ -1137,10 +1173,9 @@
           ([name, value]) => `<span>${name}: <strong>${value}</strong></span>`,
         )
         .join("");
-      $("hist").innerHTML = c.hist
-        .map(
-          (p, i) =>
-            `<div class="hist"><span>${i === c.hist.length - 1 && o.hp > 12 ? i + "+ HP" : i + " HP"}</span><div class="bar"><i style="width:${100 * p}%"></i></div><b>${pct(p)}</b></div>`,
+      $("hist").innerHTML = damageBins(c, o)
+        .map(({ label, p, style = "" }) =>
+          `<div class="hist ${style}"><span${style === "accepted" ? ' aria-label="' + label + ' in prediction range"' : ""}>${label}</span><div class="bar"><i style="width:${100 * p}%"></i></div><b>${pct(p)}</b></div>`,
         )
         .join("");
     }
@@ -1148,7 +1183,9 @@
       let combat = $("mode").value === "combat";
       $("setup").classList.toggle("story", !combat);
       const check = $("mode").value === "check";
-      $("target").textContent = check ? "Check difficulty" : "Enemy Armor";
+      const quill = combat && $("ability").value === "qt";
+      $("target").textContent = check ? "Check difficulty" : quill ? "Priority Target Armor" : "Enemy Armor";
+      $("hpLabel").textContent = quill ? "Priority Target HP" : "Enemy HP";
       $("mightPool").hidden = check;
       $("checkHint").hidden = !check;
       $("roundHint").hidden = combat || check;
