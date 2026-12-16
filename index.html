@@ -185,6 +185,33 @@
     .numbers {
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
+    label#rearLeapLabel {
+      flex-direction: row;
+      align-items: center;
+      cursor: pointer;
+    }
+    #rearLeapLabel input {
+      accent-color: var(--accent);
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+    @media (min-width: 741px) {
+      #setup:not(.story) .numbers {
+        grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+        align-items: end;
+      }
+      #setup.huntress .actions {
+        grid-template-columns: 1fr minmax(300px, 1.6fr) 1fr;
+      }
+      #rearLeapLabel {
+        grid-column: 1 / -1;
+        justify-self: start;
+      }
+      #rearLeapLabel input {
+        margin-left: 0;
+      }
+    }
     .actions {
       grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
       margin-bottom: 16px;
@@ -311,6 +338,15 @@
         display: grid;
         align-items: center;
         grid-template-columns: 26% minmax(0, 1fr);
+      }
+      #setup.huntress .actions label:has(#ability) {
+        grid-template-columns: 1fr;
+      }
+      #setup.huntress #ability {
+        font-size: clamp(12px, 3.7vw, 16px);
+      }
+      #rearLeapLabel, #modifierLabel, #falconsLabel {
+        grid-column: 1/-1;
       }
       #setup.story {
         grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -525,6 +561,7 @@
             <option value="ps">Avi · Prescient Strike</option>
             <option value="bs">Avi · Backstab (Rear)</option>
             <option value="qt">Avi · Quill Throw</option>
+            <option value="huntress">Huntress · Leap Attack / Whistling Arrow</option>
           </select></label
         >
         <label
@@ -533,6 +570,10 @@
             <option value="hit">Deal at least 1 hp</option>
           </select></label
         >
+        <label id="rearLeapLabel" hidden>
+          <input type="checkbox" id="rearLeap">
+          Rear Leap Attack (×2 per falcon)
+        </label>
         <label id="quillLabel" hidden
           >Quill Throw assumption<select id="quill">
             <option value="final">Final draw · exclude misses</option>
@@ -548,6 +589,10 @@
         /></label>
         <label
           >Enemy HP<input id="hp" type="number" min="1" max="100" value="3"
+        /></label>
+        <label id="modifierLabel">Modifier (Added to total)<input id="mod" type="number" min="0" value="0"
+        /></label>
+        <label id="falconsLabel" hidden>Falcons on target<input id="falcons" type="number" min="0" value="1"
         /></label>
         <label
           >Reroll tokens<input id="rr" type="number" min="0" max="10" value="1"
@@ -697,6 +742,15 @@
         Dice only; no card depletion or automatic minimum damage. On a final
         combat miss, Determination refunds spent tokens. A hit below Armor deals
         zero HP and gives no refund.
+      </p>
+      <p>
+        For Standard attack, add any bonus damage (such as Spike Trap’s +2)
+        before Armor. An automatic miss still deals zero damage.
+      </p>
+      <p>
+        Leap Attack requires a melee weapon. Whistling Arrow requires a bow
+        and at least one falcon on the target. Each falcon grants one upgrade,
+        or two for a rear Leap Attack. Return the falcons after attacking.
       </p>
       <p>
         Backstab (Rear) automatically applies Empowered ×5. For attacks from
@@ -1016,6 +1070,9 @@
       return o.mode !== "combat" || o.goal === "hit" ? c.hit : c.avg;
     }
     function predictionText(c, o) {
+      if (o.ability === "huntress")
+        return (o.rearLeap ? "Rear Leap Attack" : o.falcons ? "Huntress" : "Leap Attack") +
+          (o.extra ? ` · Empowered ×${o.extra}` : "");
       return o.ability === "ps"
         ? `Predict ${c.pred}`
         : o.ability === "qt"
@@ -1104,6 +1161,10 @@
         $(id).closest("label").hidden = !combat;
       $("outcomes").hidden = !combat;
       $("ability").disabled = !combat;
+      const huntress = combat && $("ability").value === "huntress";
+      $("setup").classList.toggle("huntress", huntress);
+      $("modifierLabel").hidden = !combat || $("ability").value !== "normal";
+      $("falconsLabel").hidden = $("rearLeapLabel").hidden = !huntress;
       $("quillLabel").hidden = !combat || $("ability").value !== "qt";
     }
     const numbers = document.querySelectorAll('main input[type="number"]');
@@ -1151,6 +1212,8 @@
       };
       for (let id of [
         "def",
+        ...($("modifierLabel").hidden ? [] : ["mod"]),
+        ...($("falconsLabel").hidden ? [] : ["falcons"]),
         ...($("mode").value === "combat" ? ["hp"] : []),
         "rr",
         ...(check ? ["checkEmp"] : ["emp", "y", "r", "b"]),
@@ -1171,6 +1234,10 @@
       o.quill = $("quill").value;
       $("results").hidden = true;
       if (o.ability === "bs") o.extra += 5;
+      if (o.ability === "huntress") {
+        o.rearLeap = $("rearLeap").checked;
+        o.extra = o.falcons * (o.rearLeap ? 2 : 1);
+      }
       let cs = configs(o);
       if (o.ability === "ps") {
         cs = cs.flatMap((c) => ["hit", "miss"].map((pred) => ({ ...c, pred })));
@@ -1190,7 +1257,7 @@
       $("results").hidden = true;
       seed = 123456789;
       const direct =
-        o.mode === "combat" && !o.rr && ["normal", "bs"].includes(o.ability);
+        o.mode === "combat" && !o.rr && ["normal", "bs", "huntress"].includes(o.ability);
       const all = [];
       const full = o.mode === "combat" && o.goal === "avg";
       const trials = full

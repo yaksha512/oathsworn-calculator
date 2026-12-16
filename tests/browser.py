@@ -11,7 +11,7 @@ with sync_playwright() as pw:
         page.goto(os.getenv("APP_URL", "http://127.0.0.1:3000/"))
         assert page.input_value("#quality") == "20000"
         assert not page.locator("#optional").count()
-        assert not page.locator("#extra,#mod,#policy,#spend").count()
+        assert not page.locator("#extra,#policy,#spend").count()
         assert page.locator("#goal option").all_text_contents() == ["Maximize damage", "Deal at least 1 hp"]
         assert page.get_by_label("Enemy Armor").is_visible()
         assert page.get_by_label("Reroll tokens").is_visible()
@@ -206,6 +206,37 @@ with sync_playwright() as pw:
             page.locator("#rows tr").nth(1).click()
             assert page.is_visible("#objective") and page.inner_text("#objective") == badge
             assert page.locator("#stats small").nth(1).inner_text() == "Auto-Fail Rate"
+        page.select_option("#ability", "normal")
+        assert page.input_value("#mod") == "0"
+        assert page.locator("#setup .numbers input:visible").evaluate_all(
+            "fields => fields.map(f => f.id)") == ["def", "hp", "mod", "rr", "emp"]
+        for color in ("y", "r", "b"):
+            page.fill("#" + color, "0")
+        page.fill("#mod", "2")
+        run()
+        assert page.locator("#stats .big").first.inner_text() == "100.00%"
+        page.select_option("#ability", "huntress")
+        assert page.is_hidden("#mod") and page.is_visible("#falcons")
+        assert not page.is_checked("#rearLeap")
+        page.fill("#falcons", "2")
+        run()
+        assert "Empowered ×2" in page.inner_text("#best")
+        assert page.locator("#rows .d2").count() and not page.locator("#rows .d3").count()
+        assert page.locator("#stats .big").first.inner_text() != "100.00%"
+        page.check("#rearLeap")
+        run()
+        assert "Empowered ×4" in page.inner_text("#best")
+        assert page.locator("#rows .d3").count()
+        page.fill("#emp", "1")
+        page.fill("#rr", "1")
+        run()
+        assert "2B" in page.inner_text("#rows")
+        for mode in ("check", "round"):
+            page.select_option("#mode", mode)
+            assert not page.locator("#rearLeap:visible,#falcons:visible,#mod:visible").count()
+        page.select_option("#mode", "combat")
+        page.select_option("#ability", "normal")
+        assert page.input_value("#mod") == "2" and page.is_hidden("#rearLeap")
         print(width, "passed")
         page.close()
     browser.close()

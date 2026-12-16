@@ -247,3 +247,14 @@ test("combat success ties favor capped damage before Empower and reroll costs", 
   rankPools(rows, { ...options, mode: "round" });
   assert.equal(rows[0].avg, 1);
 });
+test("added damage applies before armor, respects the HP cap and cannot rescue a miss", () => {
+  const { directCombat } = engine();
+  const o = { ...options, mod: 2, def: 2, hp: 1 };
+  const pool = { pool: [2, 0, 0, 0], t: 0 };
+  const result = directCombat(pool, o);
+  near(result.avg, 8 / 9, 1e-12);
+  near(result.hit, 8 / 9, 1e-12);
+  assert.equal(exact(pool, o, [0, 0]).raw, 0);
+  assert.equal(exact(white, o, [0]).avg, 1);
+  assert.equal(exact(white, { ...o, rr: 1 }, [0]).net, 0);
+});
