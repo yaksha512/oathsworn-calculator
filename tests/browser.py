@@ -229,6 +229,11 @@ with sync_playwright() as pw:
         run()
         assert not page.is_visible("#outcomes")
         assert "Chance of losing HP" in page.inner_text("#roundRisk")
+        if width <= 740:
+            assert page.locator("#advanced #roundHint").is_visible()
+            header = page.locator("#mightPool h2").bounding_box()
+            settings = page.locator("#advanced summary").bounding_box()
+            assert abs(header["y"] - settings["y"]) < 10
         assert page.locator("#rows tr:first-child td:visible").count() == (2 if width <= 740 else 5)
         for i in (0, 1):
             page.locator("#rows tr").nth(i).click()
@@ -311,6 +316,10 @@ with sync_playwright() as pw:
         assert page.locator("#stats .big").first.inner_text() == "100.00%"
         page.select_option("#ability", "huntress")
         assert page.is_hidden("#mod") and page.is_visible("#falcons")
+        if width <= 740:
+            assert page.locator("#mode").bounding_box()["y"] == page.locator("#goal").bounding_box()["y"]
+            assert page.locator("#ability").bounding_box()["width"] > 2 * page.locator("#mode").bounding_box()["width"]
+            assert len({page.locator("#" + name).bounding_box()["y"] for name in ("def", "hp", "falcons")}) == 1
         assert not page.is_checked("#rearLeap")
         set_number("#falcons", "2")
         run()

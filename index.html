@@ -139,6 +139,13 @@
       color: var(--muted);
     }
     @media (min-width: 741px) {
+      #results:is([data-mode="check"], [data-mode="round"]) :is(th, td):first-child {
+        padding-left: 24px;
+      }
+      #results:is([data-mode="check"], [data-mode="round"]) td:first-child > .dice:first-child,
+      #results:is([data-mode="check"], [data-mode="round"]) td:first-child > .dicePair:first-child .dice:first-child {
+        margin-left: 0;
+      }
       th:last-child,
       td:last-child {
         padding-right: 24px;
@@ -341,78 +348,85 @@
       background: #45484c;
       outline: 1px solid #888;
     }
+    .mobileOnly { display: none; }
     @media (max-width: 740px) {
-      .numbers,
-      .story .numbers,
-      .actions {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 12px;
-      }
-
-      #setup,
-      #setup + .panel {
-        padding: 11px 12px;
+      .mobileOnly { display: inline; }
+      .desktopOnly { display: none; }
+      #setup, #setup + .panel {
+        padding: 10px 12px;
         margin: 9px 0;
       }
-      #setup label, #setup .numeric {
+      #setup {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 8px;
+      }
+      #setup .grid { display: contents; }
+      #setup .numeric, #setup .actions label {
+        grid-column: span 3;
         gap: 3px;
+        justify-content: flex-end;
       }
-      #setup input,
-      #setup select,
-      .pool input {
-        padding: 7px;
-        min-height: 38px;
+      #setup .actions label:has(#goal) {
+        grid-area: 1 / 4 / 2 / 7;
       }
+      #setup .actions label:has(#ability),
+      #setup.story label:has(#mode),
+      #setup #rearLeapLabel {
+        grid-column: 1 / -1;
+      }
+      #setup.story .numeric,
+      #setup:has(#modifierLabel:not([hidden]), #falconsLabel:not([hidden])) .numeric:not(:has(#rr, #emp)) {
+        grid-column: span 2;
+      }
+      #setup select {
+        height: 39px;
+        padding: 5px;
+        font-size: clamp(12px, 3.6vw, 14px);
+      }
+      #setup:not(.story) #mode, #setup #goal {
+        font-size: clamp(11px, 3.5vw, 14px);
+      }
+      #setup #rearLeapLabel {
+        justify-content: flex-start;
+        min-height: 34px;
+        gap: 6px;
+      }
+      #rearLeapLabel input { margin: 0; }
+      #setup + .panel { position: relative; }
       #setup + .panel p {
         font-size: 12px;
         line-height: 1.4;
         margin: 0 0 8px;
       }
-      #setup + .panel #status:not(:empty) {
-        margin: 8px 0 0;
-      }
+      #setup + .panel #status:not(:empty) { margin: 8px 0 0; }
       #mightPool h2 {
         font-size: 17px;
         margin-bottom: 7px;
       }
-      #mightPool small {
-        margin-top: 5px;
+      #advanced { margin: 0; font-size: 13px; }
+      #mightPool:not([hidden]) + #advanced summary {
+        position: absolute;
+        right: 12px;
+        top: 6px;
+        padding: 6px 0 6px 8px;
+      }
+      #advanced small, #setup + .panel #advanced #roundHint {
+        display: block;
         font-size: 12px;
+        margin-top: 8px;
       }
-      #advanced,
-      #run {
-        margin-top: 9px;
+      #run { margin-top: 10px; }
+      .pool .numeric::before { display: none; }
+      .pool .stepper input {
+        align-self: center;
+        height: 27px;
+        border-radius: 5px;
+        color: #181818;
+        background: #e7c64f;
       }
-      #setup {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 7px 10px;
-      }
-      #setup .grid {
-        display: contents;
-      }
-      #setup .actions label:has(select) {
-        grid-column: 1/-1;
-        display: grid;
-        align-items: center;
-        grid-template-columns: 26% minmax(0, 1fr);
-      }
-      #setup.huntress .actions label:has(#ability) {
-        grid-template-columns: 1fr;
-      }
-      #setup.huntress #ability {
-        font-size: clamp(12px, 3.7vw, 16px);
-      }
-      #rearLeapLabel, #modifierLabel, #falconsLabel {
-        grid-column: 1/-1;
-      }
-      #setup.story {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-      }
-      #setup.story .numeric {
-        justify-content: flex-end;
-        font-size: 11px;
-      }
+      .pool #r { background: #e66a5e; }
+      .pool #b { background: #45484c; color: white; outline: 1px solid #888; }
       main {
         padding: 18px 12px;
       }
@@ -695,14 +709,14 @@
     <section class="panel" id="setup">
       <div class="grid actions">
         <label
-          >Mode<select id="mode">
+          ><span class="desktopOnly">Mode</span><select aria-label="Mode" id="mode">
             <option value="combat">Combat</option>
             <option value="check">Story / Might Check</option>
             <option value="round">Round of Combat (Story)</option>
           </select></label
         >
         <label
-          >Attack ability<select id="ability">
+          ><span class="desktopOnly">Attack ability</span><select aria-label="Attack ability" id="ability">
             <option value="normal">Standard attack</option>
             <option value="ps">Avi · Prescient Strike</option>
             <option value="bs">Avi · Backstab (Rear)</option>
@@ -711,14 +725,14 @@
           </select></label
         >
         <label
-          >Optimize for<select id="goal">
+          ><span class="desktopOnly">Optimize for</span><select aria-label="Optimize for" id="goal">
             <option value="avg">Maximize damage</option>
             <option value="hit">Deal at least 1 hp</option>
           </select></label
         >
         <label id="rearLeapLabel" hidden>
           <input type="checkbox" id="rearLeap">
-          Rear Leap Attack (×2 per falcon)
+          <span class="desktopOnly">Rear Leap Attack (×2 per falcon)</span><span class="mobileOnly">Rear Leap (×2 per falcon)</span>
         </label>
       </div>
       <div class="grid numbers">
@@ -733,21 +747,21 @@
           <input id="hp" type="number" min="1" max="100" value="3"
         />
         </div>
-        <div class="numeric" id="modifierLabel"><label for="mod">Modifier (Added to total)</label>
+        <div class="numeric" id="modifierLabel"><label for="mod"><span class="desktopOnly">Modifier (Added to total)</span><span class="mobileOnly">Modifier</span></label>
           <input id="mod" type="number" min="0" value="0"
         />
         </div>
-        <div class="numeric" id="falconsLabel" hidden><label for="falcons">Falcons on target</label>
+        <div class="numeric" id="falconsLabel" hidden><label for="falcons"><span class="desktopOnly">Falcons on target</span><span class="mobileOnly">Falcons</span></label>
           <input id="falcons" type="number" min="0" value="1"
         />
         </div>
         <div class="numeric"
-          ><label for="rr">Reroll tokens</label>
-          <input id="rr" type="number" min="0" max="10" value="1"
+          ><label for="rr"><span class="desktopOnly">Reroll tokens</span><span class="mobileOnly">Rerolls</span></label>
+          <input id="rr" aria-label="Reroll tokens" type="number" min="0" max="10" value="1"
         />
         </div>
         <div class="numeric"
-          ><label for="emp">Empower ×3 tokens</label>
+          ><label for="emp"><span class="desktopOnly">Empower ×3 tokens</span><span class="mobileOnly">Empower ×3</span></label>
           <input
             id="emp"
             type="number"
@@ -757,7 +771,7 @@
         />
         </div>
         <div class="numeric" hidden
-          ><label for="checkEmp">Empower ×3 tokens</label>
+          ><label for="checkEmp"><span class="desktopOnly">Empower ×3 tokens</span><span class="mobileOnly">Empower ×3</span></label>
           <input
             id="checkEmp"
             type="number"
@@ -1354,6 +1368,7 @@
       $("target").textContent = check ? "Check difficulty" : quill ? "Priority Target Armor" : "Enemy Armor";
       $("hpLabel").textContent = quill ? "Priority Target HP" : "Enemy HP";
       $("mightPool").hidden = check;
+      diceHint.hidden = check;
       $("checkHint").hidden = !check;
       $("roundHint").hidden = combat || check;
       $("emp").closest(".numeric, label").hidden = check;
@@ -1368,6 +1383,18 @@
       $("falconsLabel").hidden = $("rearLeapLabel").hidden = !huntress;
       syncSteppers();
     }
+    const diceHint = $("mightPool").querySelector("small");
+    const narrow = matchMedia("(max-width: 740px)");
+    function positionHints() {
+      if (narrow.matches) {
+        $("advanced").append(diceHint, $("roundHint"));
+      } else {
+        $("mightPool").before($("roundHint"));
+        $("mightPool").append(diceHint);
+      }
+    }
+    positionHints();
+    narrow.addEventListener("change", positionHints);
     const numbers = document.querySelectorAll('main input[type="number"]');
     const modeValues = new Map();
     let currentMode = $("mode").value;
@@ -1382,7 +1409,7 @@
         const min = Number(field.min);
         const max = Number(field.max || Number.MAX_SAFE_INTEGER);
         const value = field.valueAsNumber || 0;
-        const name = field.getAttribute("aria-label") || field.labels[0].textContent;
+        const name = field.getAttribute("aria-label") || field.labels[0].innerText;
         const [minus, plus] = field.parentElement.querySelectorAll("button");
         minus.setAttribute("aria-label", "Decrease " + name);
         plus.setAttribute("aria-label", "Increase " + name);
