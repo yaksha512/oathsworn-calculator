@@ -318,29 +318,19 @@
       touch-action: manipulation;
     }
     .stepper button:active { background: #34383d; }
-    .pool .stepper input {
+    .stepper input {
       padding: 0;
       border: none;
       text-align: center;
       appearance: textfield;
       font-weight: bold;
     }
-    .pool .stepper input::-webkit-inner-spin-button { display: none; }
+    .stepper input::-webkit-inner-spin-button { display: none; }
     @media (min-width: 741px) and (not (pointer: coarse)) {
-      #setup .stepper { display: contents; }
-      #setup .stepper button { display: none; }
-      .pool .stepper { grid-template-columns: 44px 1fr 44px; }
-      .pool .stepper button:hover:not(:disabled) { background: #34383d; }
+      .stepper { grid-template-columns: 44px minmax(0, 1fr) 44px; }
+      .stepper button:hover:not(:disabled) { background: #34383d; }
     }
     @media (max-width: 740px), (pointer: coarse) {
-      #setup .stepper input {
-        padding: 0;
-        border: none;
-        text-align: center;
-        appearance: textfield;
-        font-weight: bold;
-      }
-      #setup .stepper input::-webkit-inner-spin-button { display: none; }
       #setup.story .numbers label { font-size: 11px; }
       .numbers.pool { gap: 7px; }
       .pool .numeric {
@@ -1425,11 +1415,8 @@
     function fillBlank(field) {
       if (field.value === "" && !field.validity.badInput) field.value = "0";
     }
-    const mobile = matchMedia("(max-width: 740px), (pointer: coarse)");
     function syncSteppers() {
-
       for (const field of numbers) {
-        if (!mobile.matches && !field.closest(".pool")) continue;
         const min = Number(field.min);
         const max = Number(field.max || Number.MAX_SAFE_INTEGER);
         const value = field.valueAsNumber || 0;
@@ -1468,7 +1455,7 @@
         else group.append(button);
       }
     }
-    mobile.addEventListener("change", syncSteppers);
+    narrow.addEventListener("change", syncSteppers);
     $("mode").onchange = () => {
       const saved = new Map();
       for (const field of numbers) {

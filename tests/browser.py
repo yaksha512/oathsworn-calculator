@@ -46,7 +46,17 @@ with sync_playwright() as pw:
             page.fill("#def", "1")
             assert page.get_by_role("button", name="Decrease Enemy Armor").is_disabled()
         else:
-            assert not page.locator("#setup .stepper button:visible").count()
+            assert page.locator("#setup .stepper button:visible").count() == 10
+            for field in ("def", "hp", "mod", "rr", "emp"):
+                entry = page.locator("#" + field)
+                minimum = entry.get_attribute("min")
+                entry.fill(minimum)
+                buttons = page.locator(f'button[aria-controls="{field}"]')
+                assert buttons.first.is_disabled()
+                buttons.last.click()
+                assert entry.input_value() == str(int(minimum) + 1)
+                buttons.first.click()
+                assert entry.input_value() == minimum
             for name, field in zip(("Yellow", "Red", "Black"), ("#y", "#r", "#b")):
                 page.fill(field, "9")
                 plus = page.get_by_role("button", name="Increase " + name + " Might")
@@ -204,6 +214,9 @@ with sync_playwright() as pw:
         page.select_option("#mode", "check")
         assert page.inner_text("#target") == "Check difficulty"
         assert page.input_value("#checkEmp") == "0"
+        page.locator('button[aria-controls="checkEmp"]').last.click()
+        assert page.input_value("#checkEmp") == "1"
+        page.locator('button[aria-controls="checkEmp"]').first.click()
         assert not page.is_visible("#mightPool")
         assert not page.locator("#hp:visible,#goal:visible,#ability:visible").count()
         assert page.is_disabled("#ability")
@@ -334,8 +347,7 @@ with sync_playwright() as pw:
         assert not page.is_checked("#rearLeap")
         page.fill("#falcons", "3")
         assert page.input_value("#falcons") == "2"
-        if width <= 740:
-            assert page.locator('button[aria-controls="falcons"]').last.is_disabled()
+        assert page.locator('button[aria-controls="falcons"]').last.is_disabled()
         page.fill("#falcons", "0")
         run()
         assert "Total Empowered from Falcons ×0" in page.inner_text("#best")
