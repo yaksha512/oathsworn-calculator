@@ -1,5 +1,6 @@
 """Run with python tests/browser.py and Playwright plus system Chromium."""
 import os
+import re
 from playwright.sync_api import sync_playwright
 
 with sync_playwright() as pw:
@@ -130,9 +131,18 @@ with sync_playwright() as pw:
         page.select_option("#ability", "qt")
         run()
         assert page.is_hidden("#missRates")
-        assert "Animus" in page.inner_text("#best")
+        assert page.locator("th").all_text_contents()[1:3] == ["Correct Answer", "Success Rate"]
+        assert page.is_visible("#guessHeader")
+        for i in (0, 1):
+            row = page.locator("#rows tr").nth(i)
+            row.click()
+            guess = row.locator("small").inner_text()
+            rate = row.locator("td").nth(1).inner_text()
+            assert re.fullmatch(r"Predict \d+ drawn dmg", guess)
+            assert re.fullmatch(r"\d+\.\d{2}%", rate)
+            assert guess[:-3] + "damage · Correct guess " + rate in page.inner_text("#best")
         assert not page.locator("#quill, #quillLabel").count()
-        assert "Animus" in page.inner_text("#rows .selected")
+        assert "Animus" not in page.inner_text("#rows")
         page.select_option("#mode", "check")
         assert page.inner_text("#target") == "Check difficulty"
         assert page.input_value("#checkEmp") == "0"
@@ -142,7 +152,7 @@ with sync_playwright() as pw:
         run()
         assert not page.is_visible("#objective")
         assert not page.is_visible("#outcomes")
-        assert "Animus" not in page.inner_text("#best")
+        assert page.is_hidden("#guessHeader")
         page.fill("#checkEmp","1")
         run()
         assert page.locator("#rows .d3").count()
@@ -189,7 +199,7 @@ with sync_playwright() as pw:
         assert page.inner_text("#objective") == "Highest Avg"
         assert "Chance of 0 damage" in page.inner_text("#summary")
         assert page.get_by_text("Top Configurations", exact=True).is_visible()
-        assert page.locator("th").all_text_contents() == ["Dice Combination", *labels]
+        assert page.locator("th:not([hidden])").all_text_contents() == ["Dice Combination", *labels]
         assert page.locator("#summary strong").all_text_contents() == ["1.84", "2", "40.74%"]
         page.locator("#rows tr").nth(1).click()
         assert page.locator("#stats .big").all_text_contents() == page.locator("#rows .selected td:not(:first-child)").all_text_contents()
