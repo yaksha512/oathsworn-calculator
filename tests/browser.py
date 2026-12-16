@@ -332,6 +332,11 @@ with sync_playwright() as pw:
             assert page.locator("#ability").bounding_box()["width"] > 2 * page.locator("#mode").bounding_box()["width"]
             assert len({page.locator("#" + name).bounding_box()["y"] for name in ("def", "hp", "falcons")}) == 1
         assert not page.is_checked("#rearLeap")
+        page.fill("#falcons", "3")
+        assert page.input_value("#falcons") == "2"
+        if width <= 740:
+            assert page.locator('button[aria-controls="falcons"]').last.is_disabled()
+        page.fill("#falcons", "0")
         set_number("#falcons", "2")
         run()
         check_attack_columns()
@@ -348,6 +353,9 @@ with sync_playwright() as pw:
         set_number("#rr", "1")
         run()
         assert "2B" in page.inner_text("#rows")
+        page.locator("#rows tr").filter(has_text="2B").first.click()
+        assert "Empowered ×4" in page.inner_text("#best")
+        assert page.locator("#stats .big").nth(3).inner_text() == "1"
         for mode in ("check", "round"):
             page.select_option("#mode", mode)
             assert not page.locator("#rearLeap:visible,#falcons:visible,#mod:visible").count()

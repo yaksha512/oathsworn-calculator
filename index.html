@@ -776,7 +776,7 @@
         />
         </div>
         <div class="numeric" id="falconsLabel" hidden><label for="falcons"><span class="desktopOnly">Falcons on target</span><span class="mobileOnly">Falcons</span></label>
-          <input id="falcons" type="number" min="0" value="1"
+          <input id="falcons" type="number" min="0" max="2" value="1"
         />
         </div>
         <div class="numeric"
@@ -1442,6 +1442,9 @@
         plus.disabled = field.disabled || value >= max;
       }
     }
+    $("falcons").addEventListener("input", ({ target }) => {
+      if (target.validity.rangeOverflow) target.value = target.max;
+    });
     for (const field of numbers) {
       field.inputMode = "numeric";
       field.addEventListener("input", syncSteppers);
