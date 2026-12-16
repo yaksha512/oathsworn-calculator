@@ -100,7 +100,16 @@ with sync_playwright() as pw:
         for color in ("Yellow", "Red", "Black"):
             assert page.get_by_role("spinbutton", name=color + " Might").is_visible()
         assert page.locator(".pool button:visible").count() == (6 if width <= 740 else 0)
+        def check_attack_columns(prediction=False):
+            row = page.locator("#rows .selected")
+            assert row.locator("td:visible").count() == (3 + prediction if width <= 740 else 6)
+            if width <= 740:
+                assert row.locator(".mobileDamage").inner_text() == page.locator("#summary strong").first.inner_text()
+                if prediction:
+                    assert row.locator(".mobileGuess").inner_text().lower() in ("hit", "miss")
+
         standard = run()
+        check_attack_columns()
         if width <= 740:
             stats = page.locator("#stats > div")
             empower, reroll = [stats.nth(i).bounding_box() for i in (3, 4)]
@@ -120,6 +129,7 @@ with sync_playwright() as pw:
         page.select_option("#ability", "bs")
         assert not page.locator("#rear, #rearLabel").count()
         run()
+        check_attack_columns()
         assert "Rear · Empowered ×5" in page.inner_text("#best")
         assert not page.locator("#rows td:first-child small").count()
         assert page.locator("#rows tr").count() > 11
@@ -132,7 +142,7 @@ with sync_playwright() as pw:
         assert page.locator("#prediction, #predictionLabel").count() == 0
 
         def check_predictions():
-            pools = page.locator("#rows td:first-child").all_inner_texts()
+            pools = page.locator("#rows td:first-child").all_text_contents()
             hits = sorted(x.removesuffix("Predict hit") for x in pools if x.endswith("Predict hit"))
             misses = sorted(x.removesuffix("Predict miss") for x in pools if x.endswith("Predict miss"))
             assert hits == misses and len(hits) > 20
@@ -140,7 +150,8 @@ with sync_playwright() as pw:
         check_predictions()
         page.locator("#rows tr").filter(has_text="Predict miss").first.click()
         assert "Predict miss" in page.inner_text("#best")
-        assert "Predict miss" in page.inner_text("#rows .selected")
+        check_attack_columns(True)
+        assert "Predict miss" in page.text_content("#rows .selected")
         rates = page.inner_text("#missRates")
         assert rates.startswith("Initial miss chance ")
         assert rates.endswith("After reroll(s) " + page.locator("#stats .big").nth(1).inner_text())
@@ -253,7 +264,7 @@ with sync_playwright() as pw:
         assert page.locator("th:not([hidden])").all_text_contents() == ["Dice Combination", *labels]
         assert page.locator("#summary strong").all_text_contents() == ["1.84", "2", "40.74%"]
         page.locator("#rows tr").nth(1).click()
-        assert page.locator("#stats .big").all_text_contents() == page.locator("#rows .selected td:not(:first-child)").all_text_contents()
+        assert page.locator("#stats .big").all_text_contents() == page.locator("#rows .selected td[data-label]").all_text_contents()
         assert page.locator("#summary strong").last.inner_text() == page.locator("#hist b").first.inner_text()
         set_number("#hp", "1")
         run()
@@ -284,6 +295,7 @@ with sync_playwright() as pw:
         assert not page.is_checked("#rearLeap")
         set_number("#falcons", "2")
         run()
+        check_attack_columns()
         assert "Empowered ×2" in page.inner_text("#best")
         assert not page.locator("#rows td:first-child small").count()
         assert page.locator("#rows .d2").count() and not page.locator("#rows .d3").count()

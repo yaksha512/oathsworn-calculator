@@ -467,7 +467,7 @@
       margin-top: 18px;
       grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
     }
-    .compactHead, .mobileGuess {
+    .compactHead, .mobileGuess, .mobileDamage {
       display: none;
     }
     #rows tr:focus-visible {
@@ -647,6 +647,12 @@
       .scroll.compact {
         --columns: 1fr auto;
       }
+      .scroll.attack {
+        --columns: minmax(0, 1fr) 23% minmax(70px, 25%);
+      }
+      .scroll.prescient {
+        --columns: minmax(0, 1fr) 15% 22% minmax(70px, 25%);
+      }
       .scroll.quill {
         --columns: minmax(0, 1fr) 16% 22% 22%;
       }
@@ -665,7 +671,9 @@
         font-size: 11px;
         text-align: center;
       }
-      .compact:not(.quill) .qtLabel { display: none; }
+      .compact:not(.quill) .qtLabel,
+      .compact:not(.quill, .prescient) .predictLabel,
+      .compact:not(.attack) .damageLabel { display: none; }
       .compactHead span:first-child { text-align: left; }
       .compact #rows td:first-child {
         grid-column: auto;
@@ -677,13 +685,15 @@
       .compact #rows .dice { margin: 0; padding: 4px 6px; }
       .compact #rows td[data-label]::before,
       .compact #rows td[data-label]:not([data-label="Success Rate"]):not(.guessRate),
-      .quill #rows td:first-child div { display: none; }
-      .quill #rows .mobileGuess {
+      .compact #rows td:first-child div { display: none; }
+      .attack #rows .mobileDamage { display: block; }
+      .compact #rows .mobileGuess {
+        text-transform: capitalize;
         display: block;
         color: var(--accent);
       }
-      .quill #rows td { font-size: clamp(11px, 3.4vw, 14px); }
-      .compact:not(.quill) #rows td[data-label="Success Rate"] { text-align: right; }
+      .compact:is(.quill, .attack) #rows td { font-size: clamp(11px, 3.4vw, 14px); }
+      .compact:not(.quill, .attack) #rows td[data-label="Success Rate"] { text-align: right; }
     }
   </style>
   <main>
@@ -854,7 +864,11 @@
         </p>
         <div class="scroll" id="rankings">
           <div class="compactHead" aria-hidden="true">
-            <span>Dice</span><span class="qtLabel">Predict</span><span class="qtLabel">Correct</span><span id="successLabel">Success Rate</span>
+            <span>Dice</span>
+            <span class="predictLabel">Predict</span>
+            <span class="qtLabel">Correct</span>
+            <span id="successLabel">Success Rate</span>
+            <span class="damageLabel">Avg Damage</span>
           </div>
           <table>
             <thead>
@@ -1511,20 +1525,25 @@
         }
         rankPools(final, o);
       }
-      $("rankings").classList.toggle("compact", o.mode === "check" || o.ability === "qt");
+      const attack = o.mode === "combat" && o.ability !== "qt";
+      $("rankings").classList.toggle("compact", o.mode !== "round");
+      $("rankings").classList.toggle("attack", attack);
+      $("rankings").classList.toggle("prescient", o.ability === "ps");
       $("rankings").classList.toggle("quill", o.ability === "qt");
-      $("successLabel").textContent = o.ability === "qt" ? "Success" : "Success Rate";
+      $("successLabel").textContent = o.mode === "combat" ? "Success" : "Success Rate";
       $("guessHeader").hidden = o.ability !== "qt";
       $("autoFailHeader").hidden = o.mode !== "combat";
       $("rows").innerHTML = final
         .map(
           (c, i) =>
             `<tr tabindex="0" class="${i === 0 ? "selected" : ""}" style="cursor:pointer"><td>${combination(c, o)}</td>
+            ${o.ability === "ps" ? `<td class="mobileGuess" aria-label="Predict ${c.pred}">${c.pred}</td>` : ""}
             ${o.ability === "qt" ? `<td class="mobileGuess" aria-hidden="true">${c.guess}</td><td class="guessRate" data-label="Correct Answer">${pct(c.guessChance)}</td>` : ""}
             ${values(c, o)
               .map((v, i) => i === 1 && o.mode !== "combat"
                 ? ""
-                : `<td data-label="${metrics[i]}">${v}</td>`)
+                : `<td data-label="${metrics[i]}">${v}</td>` +
+                  (attack && i === 2 ? `<td class="mobileDamage" aria-label="Average damage ${c.avg.toFixed(2)}">${c.avg.toFixed(2)}</td>` : ""))
               .join("")}</tr>`,
         )
         .join("");
