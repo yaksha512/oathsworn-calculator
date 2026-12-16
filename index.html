@@ -908,7 +908,7 @@
                 <th>Success Rate</th>
                 <th id="autoFailHeader">Auto-Fail Rate</th>
                 <th id="averageHeader">Avg Total</th>
-                <th>Empowers</th>
+                <th>Empowered Tokens</th>
                 <th>Avg Rerolls</th>
               </tr>
             </thead>
@@ -941,7 +941,7 @@
         still predicts the full dice total. Maximize damage favors the highest
         chance of dealing at least 1 HP among pools within 3% of the best
         expected HP loss. Deal at least 1 hp breaks success-rate ties by higher
-        expected HP loss, then fewer Empowers and fewer average rerolls.
+        expected HP loss, then fewer Empowered Tokens and fewer average rerolls.
       </p>
       <p>
         Dice only; no card depletion or automatic minimum damage. On a final
@@ -986,7 +986,7 @@
         roll total in story modes. Automatic misses count as zero. For other
         attacks, Expected Damage is HP lost after Armor, capped at Enemy HP. Auto-Fail counts two
         or more initial blanks after rerolls. Zero damage also includes hits
-        below Armor. Empowers shows tokens committed and Average Rerolls shows the mean number of
+        below Armor. Empowered Tokens counts tokens committed before refunds, excluding card upgrades. Average Rerolls shows the mean number of
         paid tokens after modeled refunds.
       </p>
       <p>
@@ -1283,9 +1283,11 @@
         return showDetails
           ? `Predict ${c.guess} drawn damage · Correct guess ${pct(c.guessChance)}`
           : `Predict ${c.guess} drawn dmg`;
-      if (o.ability === "huntress")
-        return (o.rearLeap ? "Rear Leap Attack" : o.falcons ? "Huntress" : "Leap Attack") +
-          (o.extra ? ` · Empowered ×${o.extra}` : "");
+      if (o.ability === "huntress") {
+        const source = o.rearLeap ? "Rear Leap Attack"
+          : o.falcons ? "Leap Attack / Whistling Arrow" : "Leap Attack";
+        return `Empowered from ${source} ×${o.extra}`;
+      }
       return o.ability === "ps"
         ? `Predict ${c.pred}`
         : o.ability === "bs"
@@ -1296,7 +1298,7 @@
       "Success Rate",
       "Auto-Fail Rate",
       "Avg Total",
-      "Empowers",
+      "Empowered Tokens",
       "Avg Rerolls",
     ];
     const tokenCount = (value) => String(Number(value.toFixed(2)));
