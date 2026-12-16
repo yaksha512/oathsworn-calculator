@@ -100,7 +100,16 @@ with sync_playwright() as pw:
         for color in ("Yellow", "Red", "Black"):
             assert page.get_by_role("spinbutton", name=color + " Might").is_visible()
         assert page.locator(".pool button:visible").count() == (6 if width <= 740 else 0)
+        def check_attack_columns(prediction=False):
+            row = page.locator("#rows .selected")
+            assert row.locator("td:visible").count() == (3 + prediction if width <= 740 else 6)
+            if width <= 740:
+                assert row.locator(".mobileDamage").inner_text() == page.locator("#summary strong").first.inner_text()
+                if prediction:
+                    assert row.locator(".mobileGuess").inner_text().lower() in ("hit", "miss")
+
         standard = run()
+        check_attack_columns()
         if width <= 740:
             stats = page.locator("#stats > div")
             empower, reroll = [stats.nth(i).bounding_box() for i in (3, 4)]
@@ -120,6 +129,7 @@ with sync_playwright() as pw:
         page.select_option("#ability", "bs")
         assert not page.locator("#rear, #rearLabel").count()
         run()
+        check_attack_columns()
         assert "Rear · Empowered ×5" in page.inner_text("#best")
         assert not page.locator("#rows td:first-child small").count()
         assert page.locator("#rows tr").count() > 11
@@ -132,7 +142,7 @@ with sync_playwright() as pw:
         assert page.locator("#prediction, #predictionLabel").count() == 0
 
         def check_predictions():
-            pools = page.locator("#rows td:first-child").all_inner_texts()
+            pools = page.locator("#rows td:first-child").all_text_contents()
             hits = sorted(x.removesuffix("Predict hit") for x in pools if x.endswith("Predict hit"))
             misses = sorted(x.removesuffix("Predict miss") for x in pools if x.endswith("Predict miss"))
             assert hits == misses and len(hits) > 20
@@ -140,7 +150,8 @@ with sync_playwright() as pw:
         check_predictions()
         page.locator("#rows tr").filter(has_text="Predict miss").first.click()
         assert "Predict miss" in page.inner_text("#best")
-        assert "Predict miss" in page.inner_text("#rows .selected")
+        check_attack_columns(True)
+        assert "Predict miss" in page.text_content("#rows .selected")
         rates = page.inner_text("#missRates")
         assert rates.startswith("Initial miss chance ")
         assert rates.endswith("After reroll(s) " + page.locator("#stats .big").nth(1).inner_text())
@@ -167,9 +178,10 @@ with sync_playwright() as pw:
         for i in (0, 1):
             row = page.locator("#rows tr").nth(i)
             row.click()
+            assert row.locator("td:visible").count() == (4 if width <= 740 else 7)
             guess = row.locator("small").inner_text()
-            rate = row.locator("td").nth(1).inner_text()
-            assert page.inner_text("#summary") == "Expected Damage: " + row.locator("td").nth(4).inner_text()
+            rate = row.locator(".guessRate").inner_text()
+            assert page.inner_text("#summary") == "Expected Damage: " + row.locator('[data-label="Avg Total"]').inner_text()
             gold = page.locator("#hist .accepted b").all_text_contents()
             assert abs(sum(float(v[:-1]) for v in gold) - float(rate[:-1])) < 0.04
             assert re.fullmatch(r"Predict \d+ drawn dmg", guess)
@@ -187,9 +199,24 @@ with sync_playwright() as pw:
         assert not page.is_visible("#objective")
         assert not page.is_visible("#outcomes")
         assert page.is_hidden("#guessHeader")
+
+        assert page.locator("#rows tr:first-child td:visible").count() == (2 if width <= 740 else 5)
+        def check_mobile_dice_layout():
+            if width > 740:
+                return
+            for dice, stats in [("#best", "#stats > div"),
+                                ("#rows tr:first-child td:first-child", "#rows tr:first-child td[data-label]:visible")]:
+                box = page.locator(dice).bounding_box()
+                cells = [cell.bounding_box() for cell in page.locator(stats).all()]
+                assert all(box["x"] + box["width"] <= cell["x"] for cell in cells)
+                center = box["y"] + box["height"] / 2
+                assert min(c["y"] for c in cells) <= center <= max(c["y"] + c["height"] for c in cells)
+
+        check_mobile_dice_layout()
         set_number("#checkEmp","1")
         run()
         assert page.locator("#rows .d3").count()
+        check_mobile_dice_layout()
         set_number("#checkEmp","0")
         page.select_option("#mode","round")
         assert page.inner_text("#target") == "Enemy Armor"
@@ -237,7 +264,7 @@ with sync_playwright() as pw:
         assert page.locator("th:not([hidden])").all_text_contents() == ["Dice Combination", *labels]
         assert page.locator("#summary strong").all_text_contents() == ["1.84", "2", "40.74%"]
         page.locator("#rows tr").nth(1).click()
-        assert page.locator("#stats .big").all_text_contents() == page.locator("#rows .selected td:not(:first-child)").all_text_contents()
+        assert page.locator("#stats .big").all_text_contents() == page.locator("#rows .selected td[data-label]").all_text_contents()
         assert page.locator("#summary strong").last.inner_text() == page.locator("#hist b").first.inner_text()
         set_number("#hp", "1")
         run()
@@ -268,6 +295,7 @@ with sync_playwright() as pw:
         assert not page.is_checked("#rearLeap")
         set_number("#falcons", "2")
         run()
+        check_attack_columns()
         assert "Empowered ×2" in page.inner_text("#best")
         assert not page.locator("#rows td:first-child small").count()
         assert page.locator("#rows .d2").count() and not page.locator("#rows .d3").count()
