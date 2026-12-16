@@ -1283,11 +1283,8 @@
         return showDetails
           ? `Predict ${c.guess} drawn damage · Correct guess ${pct(c.guessChance)}`
           : `Predict ${c.guess} drawn dmg`;
-      if (o.ability === "huntress") {
-        const source = o.rearLeap ? "Rear Leap Attack"
-          : o.falcons ? "Leap Attack / Whistling Arrow" : "Leap Attack";
-        return `Empowered from ${source} ×${o.extra}`;
-      }
+      if (o.ability === "huntress")
+        return `Total Empowered from Falcons ×${o.extra}`;
       return o.ability === "ps"
         ? `Predict ${c.pred}`
         : o.ability === "bs"
