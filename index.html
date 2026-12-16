@@ -508,12 +508,18 @@
       }
       .hist span {
         width: auto;
-        min-width: 1em;
+        min-width: 0;
         text-align: left;
       }
       #hist .hist {
         display: grid;
-        grid-template-columns: 1.8em 1fr 56px;
+        grid-template-columns: 1ch 1fr 56px;
+      }
+      #hist:has(.hist:nth-child(11)) .hist {
+        grid-template-columns: 2ch 1fr 56px;
+      }
+      #hist:has(.hist:nth-child(13)) .hist {
+        grid-template-columns: 3ch 1fr 56px;
       }
       #hist:has(.outside) .hist {
         grid-template-columns: 2.4em 1fr 56px;
@@ -681,6 +687,15 @@
         flex-wrap: wrap;
         gap: 3px;
         align-items: center;
+      }
+      #rows td:first-child:has(> .dice:nth-child(4)) {
+        display: grid;
+        grid-template-columns: repeat(2, max-content);
+        align-items: stretch;
+        gap: 3px;
+      }
+      #rows td:first-child:has(> .dice:nth-child(4)) .dice {
+        margin: 0;
       }
       .compact #rows .dice { margin: 0; padding: 4px 6px; }
       .compact #rows td[data-label]::before,

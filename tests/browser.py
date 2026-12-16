@@ -266,6 +266,10 @@ with sync_playwright() as pw:
         page.locator("#rows tr").nth(1).click()
         assert page.locator("#stats .big").all_text_contents() == page.locator("#rows .selected td[data-label]").all_text_contents()
         assert page.locator("#summary strong").last.inner_text() == page.locator("#hist b").first.inner_text()
+        if width <= 740:
+            label = page.locator("#hist span").first.bounding_box()
+            bar = page.locator("#hist .bar").first.bounding_box()
+            assert bar["x"] - label["x"] < 20
         set_number("#hp", "1")
         run()
         assert page.locator("#hist span").all_text_contents() == ["0","1"]
@@ -277,6 +281,11 @@ with sync_playwright() as pw:
         for goal, badge in (("avg", "Highest Avg"), ("hit", "Missing Minimized")):
             page.select_option("#goal", goal)
             run()
+            if width <= 740:
+                four = page.locator("#rows td:has(> .dice:nth-child(4))").first
+                a, b, c, d = [die.bounding_box() for die in four.locator(".dice").all()]
+                assert a["y"] == b["y"] < c["y"] == d["y"]
+                assert a["x"] == c["x"] and b["x"] == d["x"]
             assert page.locator("#best .dice").all_text_contents() == (["3B"] if goal == "avg" else ["2B"])
             page.locator("#rows tr").nth(1).click()
             assert page.is_visible("#objective") and page.inner_text("#objective") == badge
