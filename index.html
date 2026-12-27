@@ -717,6 +717,41 @@
       .compact:not(.quill, .attack) .compactHead span:first-child { text-align: center; }
       .compact:not(.quill, .attack) #rows td:first-child { justify-content: center; }
     }
+    #healHint h2, #healRisk { margin-bottom: 0; }
+    #healStats, .healRow {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      text-align: center;
+      align-items: center;
+      font-variant-numeric: tabular-nums;
+    }
+    #healStats .big { font-size: 22px; }
+    .healRow {
+      grid-template-columns: 0.7fr 1.25fr 1fr 1.15fr;
+      color: var(--muted);
+      font-size: 12px;
+      padding: 5px;
+    }
+    .healRow .dice { justify-self: center; }
+    button.healRow {
+      width: 100%;
+      margin: 5px 0 0;
+      background: var(--bg);
+      color: inherit;
+      font-size: 14px;
+      min-height: 44px;
+    }
+    .healRow[aria-pressed="true"] { border-color: var(--accent); background: #2d3035; }
+    @media (max-width: 740px) {
+      #healing .panel { padding: 12px; margin: 9px 0; }
+      #healing h2 { font-size: 17px; }
+      #healing p, #healStats small { font-size: 12px; }
+      #healStats { grid-template-columns: 1fr; gap: 4px; }
+      #healStats > div { display: flex; align-items: center; justify-content: space-between; }
+      #healStats .big { font-size: 14px; }
+      #healing .dice { width: 32px; height: 26px; font-size: 12px; }
+      .healRow { font-size: 11px; }
+    }
   </style>
   <main>
     <div class="eyebrow">INTO THE DEEPWOOD</div>
@@ -728,6 +763,7 @@
           ><span class="desktopOnly">Mode</span><select aria-label="Mode" id="mode">
             <option value="combat">Combat</option>
             <option value="check">Story / Might Check</option>
+            <option value="heal">Penitent · Intercession</option>
             <option value="round">Round of Combat (Story)</option>
           </select></label
         >
@@ -752,6 +788,18 @@
         </label>
       </div>
       <div class="grid numbers">
+        <div class="numeric healInput" hidden>
+          <label for="allyCurrent">Ally HP</label>
+          <input id="allyCurrent" type="number" min="0" value="2" required />
+        </div>
+        <div class="numeric healInput" hidden>
+          <label for="allyMax">Ally max HP</label>
+          <input id="allyMax" type="number" min="1" value="6" required />
+        </div>
+        <div class="numeric healInput" hidden>
+          <label for="healToken">Extra token</label>
+          <input id="healToken" type="number" min="0" max="1" value="0" required />
+        </div>
         <div class="numeric" id="deflabel"
           ><label for="def"><span id="target">Enemy Armor</span
           ></label>
@@ -799,6 +847,11 @@
       </div>
     </section>
     <section class="panel">
+      <div id="healHint" hidden>
+        <h2>Basic Check · Difficulty <span id="healDifficulty"></span></h2>
+        <p>Choose an adjacent ally. Difficulty is their current HP + 2. Each success restores 1 HP, up to their maximum. If they heal, you lose 1 HP once.</p>
+        <small>White dice only · 1 free reroll · Up to 1 reroll token</small>
+      </div>
       <p id="checkHint" hidden>
         Start with up to 10 white dice. Leave Empower at 0 unless the story
         calls for a Might Check.
@@ -859,6 +912,19 @@
       <button id="run">Calculate optimal dice</button>
       <p id="status" role="status"></p>
     </section>
+    <section id="healing" hidden>
+      <div class="panel">
+        <div class="strategy-heading"><h2 id="healTitle">Optimal Strategy</h2><span class="dice d0" id="healDice"></span></div>
+        <div id="healStats"></div>
+        <p id="healRisk"></p>
+      </div>
+      <div class="panel">
+        <h2>Top Configurations</h2>
+        <p>Ranked by average HP restored. Avg Tokens excludes the free reroll.</p>
+        <div class="healRow"><span>Dice</span><span>Heal chance</span><span>Avg HP</span><span>Avg Tokens</span></div>
+        <div id="healRows"></div>
+      </div>
+    </section>
     <section id="results" hidden>
       <div class="panel">
         <div class="strategy-heading">
@@ -911,6 +977,11 @@
     </section>
     <details class="panel">
       <summary>How it works</summary>
+      <p>Intercession compares 1–10 white dice. Two initial blanks after rerolls fail the check.
+        Each full multiple of the difficulty earns one success. Reroll an initial blank first,
+        otherwise the lowest noncritical face, only when doing so improves average healing.
+        The free reroll comes first. Net party HP subtracts the Penitent’s cost.
+        These estimates use weighted dice outcomes, ignoring extremely rare critical chains of 16 or more.</p>
       <p>
         White: 0, 0, 1, 1, 2, 2★ · Yellow: 0, 0, 1, 2, 3, 3★ · Red: 0, 0, 2, 3,
         3, 4★ · Black: 0, 0, 3, 3, 4, 5★.
@@ -1375,6 +1446,106 @@
         )
         .join("");
     }
+    // White dice end on 0, 1 or 2 after zero or more critical twos.
+    // A chain of 16 criticals has probability below 4e-13 per die.
+    function intercession(current, maximum, tokens) {
+      const difficulty = current + 2, missing = maximum - current;
+      const outcomes = [];
+      for (let stars = 0; stars < 16; stars++) {
+        for (const [last, count] of [[0, 2], [1, 2], [2, 1]]) {
+          outcomes.push({ value: stars * 2 + last, last,
+            blank: stars === 0 && last === 0, p: count / 6 ** (stars + 1) });
+        }
+      }
+      // At most two replacements. Keep the two lowest noncritical faces.
+      // An initial blank always takes priority over an extra critical blank.
+      const memo = new Map();
+      function best(total, blanks, low, second, left) {
+        const hp = blanks >= 2 ? 0 : Math.min(missing, Math.floor(total / difficulty));
+        const stop = { avg: hp, hit: Number(hp > 0), paid: 0 };
+        if (!left || hp === missing || blanks > left + 1) return stop;
+        const key = [total, blanks, low, second, left].join();
+        if (memo.has(key)) return memo.get(key);
+        const base = total - (blanks ? 0 : low);
+        const keep = blanks ? low : second;
+        let avg = 0, hit = 0, paid = Number(left === 1 && tokens === 1);
+        // With no initial blanks a new blank cannot fail the check on
+        // its own. It will be the lowest face if another reroll is used.
+        for (const d of outcomes) {
+          const z = blanks ? blanks - 1 + Number(d.blank) : 0;
+          const next = best(base + d.value, z, Math.min(keep, d.last), 3, left - 1);
+          avg += d.p * next.avg;
+          hit += d.p * next.hit;
+          paid += d.p * next.paid;
+        }
+        const result = avg > hp + 1e-12 ? { avg, hit, paid } : stop;
+        memo.set(key, result);
+        return result;
+      }
+      let states = [{ total: 0, blanks: 0, low: 3, second: 3, p: 1 }];
+      const pools = [];
+      for (let n = 1; n <= 10; n++) {
+        const next = new Map();
+        for (const s of states) {
+          for (const d of outcomes) {
+            const p = s.p * d.p;
+            if (p < 1e-16) continue;
+            const blanks = s.blanks + Number(d.blank);
+            if (blanks > 2 + tokens) continue; // No possible rescue.
+            const total = s.total + d.value;
+            const face = d.blank ? 3 : d.last;
+            const low = Math.min(s.low, face);
+            const second = Math.min(s.second, Math.max(s.low, face));
+            const key = [total, blanks, low, second].join();
+            if (!next.has(key)) next.set(key, { total, blanks, low, second, p: 0 });
+            next.get(key).p += p;
+          }
+        }
+        states = [...next.values()];
+        const row = { n, avg: 0, hit: 0, paid: 0 };
+        for (const s of states) {
+          const result = best(s.total, s.blanks, s.low, s.second, 1 + tokens);
+          for (const k of ["avg", "hit", "paid"]) row[k] += s.p * result[k];
+        }
+        pools.push(row);
+      }
+      return pools.sort((a, b) => b.avg - a.avg || b.hit - a.hit || a.paid - b.paid);
+    }
+
+    function calculateHealing() {
+      const current = $("allyCurrent"), maximum = $("allyMax"), token = $("healToken");
+      for (const field of [current, maximum, token]) {
+        fillBlank(field);
+        if (!field.reportValidity()) return;
+      }
+      if (+current.value >= +maximum.value) {
+        $("status").textContent = +current.value === +maximum.value
+          ? "Ally is at full HP. No healing or Penitent HP loss."
+          : "Ally HP cannot exceed max HP.";
+        return;
+      }
+      const pools = intercession(+current.value, +maximum.value, +token.value);
+      const rows = $("healRows");
+      rows.innerHTML = pools.map(c => `<button type="button" class="healRow">
+        <span class="dice d0">${c.n}W</span><span>${pct(c.hit)}</span>
+        <span>${c.avg.toFixed(2)}</span><span>${c.paid.toFixed(2)}</span></button>`).join("");
+      function select(i) {
+        const c = pools[i];
+        [...rows.children].forEach((row, j) => row.setAttribute("aria-pressed", i === j));
+        $("healTitle").textContent = i ? "Selected Strategy" : "Optimal Strategy";
+        $("healDice").textContent = c.n + "W";
+        $("healStats").innerHTML = [
+          ["Average HP restored", c.avg.toFixed(2)],
+          ["Chance to heal", pct(c.hit)],
+          ["Average net party HP", Math.max(0, c.avg - c.hit).toFixed(2)],
+        ].map(([label, value]) => `<div><small>${label}</small><div class="big">${value}</div></div>`).join("");
+        $("healRisk").textContent = `Penitent loses 1 HP if healing occurs (${pct(c.hit)} chance).`;
+      }
+      [...rows.children].forEach((row, i) => row.onclick = () => select(i));
+      select(0);
+      $("healing").hidden = false;
+    }
+
     function syncAbility() {
       let combat = $("mode").value === "combat";
       $("setup").classList.toggle("story", !combat);
@@ -1382,11 +1553,17 @@
       const quill = combat && $("ability").value === "qt";
       $("target").textContent = check ? "Check difficulty" : quill ? "Priority Target Armor" : "Enemy Armor";
       $("hpLabel").textContent = quill ? "Priority Target HP" : "Enemy HP";
-      $("mightPool").hidden = check;
+      const heal = $("mode").value === "heal";
+      for (const group of document.querySelectorAll(".healInput")) group.hidden = !heal;
+      $("deflabel").hidden = $("rr").closest(".numeric").hidden = heal;
+      $("advanced").hidden = heal;
+      $("healHint").hidden = !heal;
+      updateDifficulty();
+      $("mightPool").hidden = check || heal;
       diceHint.hidden = check;
       $("checkHint").hidden = !check;
-      $("roundHint").hidden = combat || check;
-      $("emp").closest(".numeric, label").hidden = check;
+      $("roundHint").hidden = combat || check || heal;
+      $("emp").closest(".numeric, label").hidden = check || heal;
       $("checkEmp").closest(".numeric, label").hidden = !check;
       for (const id of ["ability", "goal", "hp"])
         $(id).closest(".numeric, label").hidden = !combat;
@@ -1430,6 +1607,15 @@
         plus.disabled = field.disabled || value >= max;
       }
     }
+    function updateDifficulty() {
+      $("healDifficulty").textContent = $("allyCurrent").validity.valid
+        ? $("allyCurrent").valueAsNumber + 2 : "–";
+    }
+    $("allyCurrent").addEventListener("input", updateDifficulty);
+    $("allyCurrent").addEventListener("change", updateDifficulty);
+    $("healToken").addEventListener("input", ({ target }) => {
+      if (target.validity.rangeOverflow) target.value = target.max;
+    });
     $("falcons").addEventListener("input", ({ target }) => {
       if (target.validity.rangeOverflow) target.value = target.max;
     });
@@ -1438,6 +1624,7 @@
       field.addEventListener("input", syncSteppers);
       field.addEventListener("blur", () => {
         fillBlank(field);
+        if (field.id === "allyCurrent") updateDifficulty();
         syncSteppers();
       });
       const group = document.createElement("div");
@@ -1476,9 +1663,10 @@
     syncAbility();
     document.querySelector("main").addEventListener("input", () => {
       $("status").textContent = "";
-      $("results").hidden = true;
+      $("results").hidden = $("healing").hidden = true;
     });
     $("run").onclick = async () => {
+      if ($("mode").value === "heal") return calculateHealing();
       const check = $("mode").value === "check";
       let o = {
         y: 0,
