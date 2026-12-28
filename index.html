@@ -375,11 +375,11 @@
         grid-area: 1 / 4 / 2 / 7;
       }
       #setup .actions label:has(#ability),
-      #setup.story label:has(#mode),
+      #setup:is(.story, .intercession) label:has(#mode),
       #setup #rearLeapLabel {
         grid-column: 1 / -1;
       }
-      #setup.story .numeric,
+      #setup:is(.story, .intercession) .numeric,
       #setup:has(#modifierLabel:not([hidden]), #falconsLabel:not([hidden])) .numeric:not(:has(#rr, #emp)) {
         grid-column: span 2;
       }
@@ -763,7 +763,6 @@
           ><span class="desktopOnly">Mode</span><select aria-label="Mode" id="mode">
             <option value="combat">Combat</option>
             <option value="check">Story / Might Check</option>
-            <option value="heal">Penitent · Intercession</option>
             <option value="round">Round of Combat (Story)</option>
           </select></label
         >
@@ -774,6 +773,7 @@
             <option value="bs">Avi · Backstab (Rear)</option>
             <option value="qt">Avi · Quill Throw</option>
             <option value="huntress">Huntress · Leap Attack / Whistling Arrow</option>
+            <option value="heal">Penitent · Intercession</option>
           </select></label
         >
         <label
@@ -1553,7 +1553,8 @@
       const quill = combat && $("ability").value === "qt";
       $("target").textContent = check ? "Check difficulty" : quill ? "Priority Target Armor" : "Enemy Armor";
       $("hpLabel").textContent = quill ? "Priority Target HP" : "Enemy HP";
-      const heal = $("mode").value === "heal";
+      const heal = isIntercession();
+      $("setup").classList.toggle("intercession", heal);
       for (const group of document.querySelectorAll(".healInput")) group.hidden = !heal;
       $("deflabel").hidden = $("rr").closest(".numeric").hidden = heal;
       $("advanced").hidden = heal;
@@ -1562,18 +1563,22 @@
       $("mightPool").hidden = check || heal;
       diceHint.hidden = check;
       $("checkHint").hidden = !check;
-      $("roundHint").hidden = combat || check || heal;
+      $("roundHint").hidden = combat || check;
       $("emp").closest(".numeric, label").hidden = check || heal;
       $("checkEmp").closest(".numeric, label").hidden = !check;
-      for (const id of ["ability", "goal", "hp"])
-        $(id).closest(".numeric, label").hidden = !combat;
-      $("outcomes").hidden = !combat;
+      $("ability").closest("label").hidden = !combat;
+      for (const id of ["goal", "hp"])
+        $(id).closest(".numeric, label").hidden = !combat || heal;
+      $("outcomes").hidden = !combat || heal;
       $("ability").disabled = !combat;
       const huntress = combat && $("ability").value === "huntress";
       $("setup").classList.toggle("huntress", huntress);
       $("modifierLabel").hidden = !combat || $("ability").value !== "normal";
       $("falconsLabel").hidden = $("rearLeapLabel").hidden = !huntress;
       syncSteppers();
+    }
+    function isIntercession() {
+      return $("mode").value === "combat" && $("ability").value === "heal";
     }
     const diceHint = $("mightPool").querySelector("small");
     const narrow = matchMedia("(max-width: 740px)");
@@ -1666,7 +1671,7 @@
       $("results").hidden = $("healing").hidden = true;
     });
     $("run").onclick = async () => {
-      if ($("mode").value === "heal") return calculateHealing();
+      if (isIntercession()) return calculateHealing();
       const check = $("mode").value === "check";
       let o = {
         y: 0,
