@@ -381,7 +381,10 @@ with sync_playwright() as pw:
         page.select_option("#mode", "combat")
         page.select_option("#ability", "normal")
         assert page.input_value("#mod") == "2" and page.is_hidden("#rearLeap")
-        page.select_option("#mode", "heal")
+        assert not page.locator('#mode option[value="heal"]').count()
+        page.select_option("#ability", "heal")
+        assert page.input_value("#mode") == "combat" and page.is_visible("#ability")
+        assert not page.locator("#goal:visible,#hp:visible,#def:visible,#mod:visible").count()
         assert not page.locator("#mightPool:visible,#advanced:visible,#rr:visible,#emp:visible,#checkEmp:visible").count()
         page.fill("#allyCurrent", "0")
         page.fill("#allyMax", "1")
@@ -396,7 +399,16 @@ with sync_playwright() as pw:
         page.fill("#allyCurrent", "1")
         page.click("#run")
         assert "full HP" in page.inner_text("#status") and page.is_hidden("#healing")
+        for mode in ("check", "round"):
+            page.select_option("#mode", mode)
+            assert page.is_hidden("#healHint") and page.is_visible("#rr")
+            page.click("#run")
+            page.wait_for_selector("#results")
+            assert page.is_hidden("#healing")
         page.select_option("#mode", "combat")
+        assert page.is_visible("#healHint") and page.input_value("#allyCurrent") == "1"
+        page.select_option("#ability", "normal")
+        assert page.is_visible("#goal") and page.is_visible("#hp")
         assert page.is_visible("#rr") and page.is_hidden("#healHint")
         assert not errors, errors
         print(width, "passed")
