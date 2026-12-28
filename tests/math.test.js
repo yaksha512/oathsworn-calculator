@@ -8,7 +8,7 @@ const source = html.split("<script>")[1].split("function syncAbility")[0];
 const engine = () =>
   new Function(
     source +
-      ";return {sim,configs,directCombat,rankPools,inject(fn){random=fn}}",
+      ";return {intercession,sim,configs,directCombat,rankPools,inject(fn){random=fn}}",
   )();
 const options = {
   mode: "combat",
@@ -263,5 +263,30 @@ test("rear Leap with two falcons keeps four free upgrades separate from a full t
     assert.equal(upgrades, c.cost);
     assert.equal(c.t, upgrades > 4 ? 1 : 0);
     assert.ok(upgrades - 3 * c.t <= 4);
+  }
+});
+
+test("Intercession uses one free redraw and at most one paid redraw", () => {
+  const { intercession } = engine();
+  for (const tokens of [0, 1]) {
+    const pools = intercession(0, 1, tokens);
+    assert.equal(pools.length, 10);
+    const one = pools.find(c => c.n === 1);
+    near(one.hit, tokens ? 19 / 27 : 5 / 9, 1e-10);
+    near(one.paid, tokens ? 4 / 9 : 0, 1e-10);
+    const three = pools.find(c => c.n === 3);
+    near(three.hit, tokens ? 232 / 243 : 8 / 9, 1e-10);
+    for (const c of pools) near(c.avg, c.hit, 1e-10);
+  }
+});
+
+test("Intercession counts critical bonus dice and caps multiple successes", () => {
+  const { intercession } = engine();
+  const one = intercession(0, 2, 0).find(c => c.n === 1);
+  near(one.avg, 5 / 9 + (1 / 6) * (5 / 9) + (2 / 3) * (1 / 18), 1e-10);
+  const pools = intercession(2, 6, 0);
+  assert.equal(pools[0].n, 6);
+  for (const c of pools) {
+    assert.ok(c.avg <= pools[0].avg && c.avg <= 4 * c.hit + 1e-10);
   }
 });

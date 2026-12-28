@@ -296,7 +296,7 @@ with sync_playwright() as pw:
         assert page.locator("#stats small").all_text_contents() == [*labels[:2], "Average Total", *labels[3:]]
         assert page.inner_text("#objective") == "Highest Avg"
         assert "Chance of 0 damage" in page.inner_text("#summary")
-        assert page.get_by_text("Top Configurations", exact=True).is_visible()
+        assert page.locator("#results").get_by_text("Top Configurations", exact=True).is_visible()
         assert page.locator("th:not([hidden])").all_text_contents() == ["Dice Combination", *labels]
         assert page.locator("#summary strong").all_text_contents() == ["1.84", "2", "40.74%"]
         page.locator("#rows tr").nth(1).click()
@@ -381,6 +381,24 @@ with sync_playwright() as pw:
         page.select_option("#mode", "combat")
         page.select_option("#ability", "normal")
         assert page.input_value("#mod") == "2" and page.is_hidden("#rearLeap")
+        page.select_option("#mode", "heal")
+        assert not page.locator("#mightPool:visible,#advanced:visible,#rr:visible,#emp:visible,#checkEmp:visible").count()
+        page.fill("#allyCurrent", "0")
+        page.fill("#allyMax", "1")
+        assert page.inner_text("#healDifficulty") == "2"
+        for tokens, chance in [("0", "55.56%"), ("2", "70.37%")]:
+            page.fill("#healToken", tokens)
+            assert page.input_value("#healToken") == str(min(1, int(tokens)))
+            page.click("#run")
+            assert page.locator("#healRows button").count() == 10
+            page.locator("#healRows").get_by_text("1W", exact=True).click()
+            assert page.locator("#healStats .big").nth(1).inner_text() == chance
+        page.fill("#allyCurrent", "1")
+        page.click("#run")
+        assert "full HP" in page.inner_text("#status") and page.is_hidden("#healing")
+        page.select_option("#mode", "combat")
+        assert page.is_visible("#rr") and page.is_hidden("#healHint")
+        assert not errors, errors
         print(width, "passed")
         page.close()
     browser.close()
